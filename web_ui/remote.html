@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Ephemeral Remote</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0a;
+            --text: #e0e0e0;
+            --text-dim: #4a4a4a;
+            --text-muted: #333;
+            --accent: #7eb8a8;
+            --accent-glow: rgba(126, 184, 168, 0.15);
+            --accent-bright: #a3d4c5;
+            --border: rgba(255, 255, 255, 0.06);
+            --border-light: rgba(255, 255, 255, 0.10);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --font-body: 'Inter', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --transition-fast: 0.15s ease;
+            --transition-normal: 0.3s ease;
+            --transition-slow: 0.5s ease;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            color: var(--text-dim);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-dim);
+        }
+
+        .status-dot.connected {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .status-dot.waiting {
+            background: var(--accent);
+            animation: pulse-dot 1.5s ease-in-out infinite;
+        }
+
+        .status-dot.error {
+            background: #ff4444;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            padding: 20px;
+        }
+
+        .control-group {
+            text-align: center;
+        }
+
+        .group-label {
+            font-size: 9px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 10px;
+        }
+
+        .key-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .key {
+            width: 68px;
+            height: 68px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 500;
+            color: #999;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            gap: 3px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .key:active:not(.empty) {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+            transform: scale(0.95);
+        }
+
+        .key:active:not(.empty) .key-hint {
+            color: var(--bg);
+        }
+
+        .key.empty { visibility: hidden; }
+
+        .key-hint {
+            font-family: var(--font-mono);
+            font-size: 8px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Name entry overlay */
+        .name-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity var(--transition-slow);
+        }
+
+        .name-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .name-title {
+            font-size: 12px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 400;
+        }
+
+        .name-input {
+            width: 220px;
+            padding: 12px 16px;
+            background: var(--bg);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 15px;
+            text-align: center;
+            outline: none;
+            transition: border-color var(--transition-fast);
+        }
+
+        .name-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent-glow);
+        }
+
+        .name-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .name-go-btn {
+            padding: 12px 28px;
+            font-family: var(--font-body);
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: 1px solid var(--accent);
+            border-radius: var(--radius-sm);
+            background: var(--accent);
+            color: var(--bg);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .name-go-btn:active {
+            transform: scale(0.97);
+        }
+
+        .closed-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 100;
+        }
+
+        .closed-overlay.visible {
+            display: flex;
+        }
+
+        .closed-title {
+            font-size: 14px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .closed-sub {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        /* ── Modal mode: video canvas + controls layout ── */
+        .modal-layout {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .modal-layout.active {
+            display: flex;
+        }
+
+        .video-area {
+            flex: 1;
+            position: relative;
+            background: #000;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .video-area canvas {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+
+        .caption-overlay {
+            position: absolute;
+            bottom: 10%;
+            left: 0;
+            right: 0;
+            text-align: center;
+            pointer-events: none;
+            padding: 0 10px;
+        }
+
+        .caption-text {
+            display: inline-block;
+            font-family: var(--font-body);
+            font-size: 14px;
+            font-weight: 400;
+            color: #e0e0e0;
+            text-shadow: 0 0 12px rgba(126, 184, 168, 0.3), 0 1px 4px rgba(0,0,0,0.9);
+            letter-spacing: 0.02em;
+            line-height: 1.5;
+            opacity: 0;
+            transition: opacity var(--transition-normal);
+        }
+
+        .caption-text.visible { opacity: 1; }
+        .caption-text.fading { opacity: 0; transition: opacity 1.5s ease; }
+
+        .caption-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 14px;
+            background: var(--accent);
+            margin-left: 2px;
+            vertical-align: middle;
+            animation: cursor-breathe 1.2s ease-in-out infinite;
+        }
+
+        @keyframes cursor-breathe {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+
+        .modal-controls {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .modal-controls .key {
+            width: 54px;
+            height: 54px;
+            font-size: 14px;
+        }
+
+        .modal-controls .key-hint {
+            font-size: 7px;
+        }
+
+        /* Action sent pulse on video area */
+        .video-area.action-pulse {
+            box-shadow: inset 0 0 30px var(--accent-glow);
+        }
+
+        /* Queue overlay */
+        .queue-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 90;
+        }
+
+        .queue-overlay.visible {
+            display: flex;
+        }
+
+        .queue-position {
+            font-size: 48px;
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        .queue-label {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .queue-message {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        /* Loading overlay with Voronoi cells */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 90;
+        }
+
+        .loading-overlay.visible {
+            display: flex;
+        }
+
+        .loading-canvas-wrap {
+            width: min(280px, 70vw);
+            aspect-ratio: 640 / 352;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+
+        .loading-canvas-wrap canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .loading-text {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* Modal layout fade-in */
+        .modal-layout.active {
+            animation: fade-in var(--transition-slow) ease;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="name-overlay" id="nameOverlay">
+        <div class="name-title">Enter your name</div>
+        <input type="text" class="name-input" id="nameInput" placeholder="Player" maxlength="16" autocomplete="off" />
+        <button class="name-go-btn" id="nameGoBtn">Join</button>
+    </div>
+
+    <header>
+        <span class="logo">Ephemeral Remote</span>
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Connecting...</span>
+            <span id="playerCount"></span>
+        </div>
+    </header>
+
+    <!-- Video + controls -->
+    <div class="modal-layout" id="modalLayout">
+        <div class="video-area">
+            <canvas id="videoCanvas" width="640" height="352"></canvas>
+            <div class="caption-overlay">
+                <span class="caption-text" id="captionText"></span>
+            </div>
+        </div>
+        <div class="modal-controls">
+            <div class="control-group">
+                <div class="key-grid">
+                    <div class="key empty"></div>
+                    <div class="key" data-key="i" data-type="camera"><span>I</span><span class="key-hint">up</span></div>
+                    <div class="key empty"></div>
+                    <div class="key" data-key="j" data-type="camera"><span>J</span><span class="key-hint">left</span></div>
+                    <div class="key" data-key="u" data-type="camera"><span>U</span><span class="key-hint">none</span></div>
+                    <div class="key" data-key="l" data-type="camera"><span>L</span><span class="key-hint">right</span></div>
+                    <div class="key empty"></div>
+                    <div class="key" data-key="k" data-type="camera"><span>K</span><span class="key-hint">down</span></div>
+                    <div class="key empty"></div>
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="key-grid">
+                    <div class="key empty"></div>
+                    <div class="key" data-key="w" data-type="movement"><span>W</span><span class="key-hint">fwd</span></div>
+                    <div class="key empty"></div>
+                    <div class="key" data-key="a" data-type="movement"><span>A</span><span class="key-hint">left</span></div>
+                    <div class="key" data-key="q" data-type="movement"><span>Q</span><span class="key-hint">none</span></div>
+                    <div class="key" data-key="d" data-type="movement"><span>D</span><span class="key-hint">right</span></div>
+                    <div class="key empty"></div>
+                    <div class="key" data-key="s" data-type="movement"><span>S</span><span class="key-hint">back</span></div>
+                    <div class="key empty"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Queue overlay -->
+    <div class="queue-overlay" id="queueOverlay">
+        <div class="queue-label">Queue Position</div>
+        <div class="queue-position" id="queuePosition">-</div>
+        <div class="queue-message" id="queueMessage">Waiting for a spot...</div>
+    </div>
+
+    <!-- Loading overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-canvas-wrap">
+            <canvas id="loadingCanvas" width="160" height="88"></canvas>
+        </div>
+        <div class="loading-text" id="loadingText">Loading your world...</div>
+    </div>
+
+    <div class="closed-overlay" id="closedOverlay">
+        <div class="closed-title">Room Closed</div>
+        <div class="closed-sub">The host ended the session</div>
+    </div>
+
+    <audio id="bgMusic" loop preload="none"></audio>
+
+    <script>
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const playerCount = document.getElementById('playerCount');
+        const closedOverlay = document.getElementById('closedOverlay');
+        const nameOverlay = document.getElementById('nameOverlay');
+        const nameInput = document.getElementById('nameInput');
+        const nameGoBtn = document.getElementById('nameGoBtn');
+        const modalLayout = document.getElementById('modalLayout');
+        const videoCanvas = document.getElementById('videoCanvas');
+        const videoCtx = videoCanvas.getContext('2d');
+        const captionText = document.getElementById('captionText');
+        const queueOverlay = document.getElementById('queueOverlay');
+        const queuePosition = document.getElementById('queuePosition');
+        const queueMessage = document.getElementById('queueMessage');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+        const bgMusic = document.getElementById('bgMusic');
+
+        // ── Voronoi loading animation ──
+        const loadingCanvas = document.getElementById('loadingCanvas');
+        const loadingCtx = loadingCanvas.getContext('2d');
+        const VORONOI_N = 120;
+        let voronoiSites = [];
+        let voronoiMap = null;
+        let voronoiRafId = null;
+        let voronoiStart = 0;
+
+        function initVoronoiSites() {
+            voronoiSites = [];
+            voronoiMap = null;
+            const w = loadingCanvas.width, h = loadingCanvas.height;
+            for (let i = 0; i < VORONOI_N; i++) {
+                voronoiSites.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    vx: (Math.random() - 0.5) * 0.15,
+                    vy: (Math.random() - 0.5) * 0.15,
+                    phase: Math.random() * Math.PI * 2,
+                    hue: Math.random(),
+                });
+            }
+        }
+
+        function buildVoronoiMap() {
+            const w = loadingCanvas.width, h = loadingCanvas.height;
+            const step = 4;
+            const cols = Math.ceil(w / step);
+            const rows = Math.ceil(h / step);
+            const map = new Uint16Array(cols * rows);
+            for (let gy = 0; gy < rows; gy++) {
+                const py = gy * step + step / 2;
+                for (let gx = 0; gx < cols; gx++) {
+                    const px = gx * step + step / 2;
+                    let best = 0, bestD = Infinity;
+                    for (let i = 0; i < voronoiSites.length; i++) {
+                        const dx = px - voronoiSites[i].x, dy = py - voronoiSites[i].y;
+                        const d = dx * dx + dy * dy;
+                        if (d < bestD) { bestD = d; best = i; }
+                    }
+                    map[gy * cols + gx] = best;
+                }
+            }
+            return { map, cols, rows, step };
+        }
+
+        function voronoiLoop(now) {
+            const elapsed = (now - voronoiStart) / 1000;
+            const w = loadingCanvas.width, h = loadingCanvas.height;
+
+            for (const s of voronoiSites) {
+                s.x += s.vx; s.y += s.vy;
+                if (s.x < 0 || s.x > w) s.vx *= -1;
+                if (s.y < 0 || s.y > h) s.vy *= -1;
+                s.x = Math.max(0, Math.min(w, s.x));
+                s.y = Math.max(0, Math.min(h, s.y));
+                if (Math.random() < 0.01) {
+                    s.vx += (Math.random() - 0.5) * 0.1;
+                    s.vy += (Math.random() - 0.5) * 0.1;
+                }
+            }
+
+            if (!voronoiMap || Math.random() < 0.16) {
+                voronoiMap = buildVoronoiMap();
+            }
+
+            const { map, cols, rows, step } = voronoiMap;
+            const imageData = loadingCtx.createImageData(w, h);
+            const data = imageData.data;
+
+            for (let gy = 0; gy < rows; gy++) {
+                for (let gx = 0; gx < cols; gx++) {
+                    const si = map[gy * cols + gx];
+                    const s = voronoiSites[si];
+                    const wave = Math.sin(elapsed * 0.5 + s.phase);
+                    const wave2 = Math.sin(elapsed * 0.2 + s.phase * 2.3);
+                    let brightness = 0.04 + 0.05 * Math.max(0, wave) + 0.03 * Math.max(0, wave2);
+                    const cr = Math.round((35 + 90 * s.hue) * brightness);
+                    const cg = Math.round((80 + 100 * (1 - s.hue * 0.3)) * brightness);
+                    const cb = Math.round((100 + 60 * (1 - s.hue)) * brightness);
+                    for (let dy = 0; dy < step && gy * step + dy < h; dy++) {
+                        for (let dx = 0; dx < step && gx * step + dx < w; dx++) {
+                            const px = gx * step + dx;
+                            const py = gy * step + dy;
+                            const idx = (py * w + px) * 4;
+                            data[idx] = cr; data[idx + 1] = cg; data[idx + 2] = cb; data[idx + 3] = 255;
+                        }
+                    }
+                }
+            }
+
+            // Cell borders
+            for (let gy = 0; gy < rows; gy++) {
+                for (let gx = 0; gx < cols; gx++) {
+                    const si = map[gy * cols + gx];
+                    const rightDiff = gx + 1 < cols && map[gy * cols + gx + 1] !== si;
+                    const belowDiff = gy + 1 < rows && map[(gy + 1) * cols + gx] !== si;
+                    if (rightDiff || belowDiff) {
+                        for (let d = 0; d < step; d++) {
+                            if (rightDiff) {
+                                const px = (gx + 1) * step, py = gy * step + d;
+                                if (px < w && py < h) {
+                                    const idx = (py * w + px) * 4;
+                                    data[idx] = Math.min(255, data[idx] + 6);
+                                    data[idx + 1] = Math.min(255, data[idx + 1] + 8);
+                                    data[idx + 2] = Math.min(255, data[idx + 2] + 5);
+                                }
+                            }
+                            if (belowDiff) {
+                                const px = gx * step + d, py = (gy + 1) * step;
+                                if (px < w && py < h) {
+                                    const idx = (py * w + px) * 4;
+                                    data[idx] = Math.min(255, data[idx] + 6);
+                                    data[idx + 1] = Math.min(255, data[idx + 1] + 8);
+                                    data[idx + 2] = Math.min(255, data[idx + 2] + 5);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            loadingCtx.putImageData(imageData, 0, 0);
+            voronoiRafId = requestAnimationFrame(voronoiLoop);
+        }
+
+        function startVoronoiLoading() {
+            stopVoronoiLoading();
+            initVoronoiSites();
+            voronoiStart = performance.now();
+            voronoiRafId = requestAnimationFrame(voronoiLoop);
+        }
+
+        function stopVoronoiLoading() {
+            if (voronoiRafId) cancelAnimationFrame(voronoiRafId);
+            voronoiRafId = null;
+            voronoiMap = null;
+        }
+
+        // Extract room_id from URL path: /room/{room_id} or /modal-room/{room_id}
+        const pathParts = location.pathname.split('/');
+        const roomId = pathParts[pathParts.length - 1];
+        let ws = null;
+        let playerName = '';
+        let lastKeyboard = 'q';
+        let lastMouse = 'u';
+        let captionFadeTimer = null;
+        let captionTypeTimer = null;
+        let _loadingStartTime = 0;
+
+        // ── Name entry ──
+        nameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitName();
+        });
+        nameGoBtn.addEventListener('click', submitName);
+
+        function submitName() {
+            playerName = nameInput.value.trim() || 'Player';
+            nameOverlay.classList.add('hidden');
+            connect();
+        }
+
+        function setStatus(text, state) {
+            statusText.textContent = text;
+            statusDot.className = 'status-dot ' + state;
+        }
+
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsPath = `/ws/modal-room/${roomId}`;
+            ws = new WebSocket(`${protocol}//${location.host}${wsPath}`);
+
+            ws.onopen = () => {
+                setStatus('Connected', 'connected');
+                ws.send(JSON.stringify({ type: 'join', name: playerName }));
+            };
+
+            ws.onclose = (e) => {
+                if (e.code === 4004) {
+                    closedOverlay.classList.add('visible');
+                    document.querySelector('.closed-sub').textContent = 'Room not found';
+                    return;
+                }
+                setStatus('Disconnected', 'error');
+                closedOverlay.classList.add('visible');
+            };
+
+            ws.onerror = () => setStatus('Error', 'error');
+            ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+        }
+
+        function handleMessage(msg) {
+            switch (msg.type) {
+                case 'queued':
+                    queueOverlay.classList.add('visible');
+                    loadingOverlay.classList.remove('visible');
+                    queuePosition.textContent = `#${msg.position}`;
+                    queueMessage.textContent = msg.message || 'Waiting for a spot...';
+                    setStatus(`Queue #${msg.position}`, 'waiting');
+                    break;
+
+                case 'initializing':
+                    queueOverlay.classList.remove('visible');
+                    loadingOverlay.classList.add('visible');
+                    loadingText.textContent = msg.message || 'Loading your world...';
+                    setStatus('Loading...', 'waiting');
+                    _loadingStartTime = performance.now();
+                    startVoronoiLoading();
+                    break;
+
+                case 'ready':
+                    // Set canvas resolution immediately so frames draw at correct size
+                    if (msg.resolution) {
+                        const [w, h] = msg.resolution.split('x').map(Number);
+                        videoCanvas.width = w;
+                        videoCanvas.height = h;
+                    }
+                    // Enforce 1.5s minimum loading screen
+                    const elapsed = performance.now() - _loadingStartTime;
+                    const remaining = Math.max(0, 1500 - elapsed);
+                    setTimeout(() => {
+                        stopVoronoiLoading();
+                        enterModalMode();
+                        setStatus('Playing', 'connected');
+                    }, remaining);
+                    break;
+
+                case 'frame':
+                    displayFrame(msg.data);
+                    break;
+
+                case 'request_action':
+                    // Don't auto-send — wait for the player to tap
+                    setStatus(`Block ${msg.block}`, 'connected');
+                    break;
+
+                case 'caption':
+                    showCaption(msg.text, msg.color);
+                    break;
+
+                case 'music_ready':
+                    if (msg.audio_urls && msg.audio_urls.length > 0) {
+                        bgMusic.src = msg.audio_urls[0];
+                        bgMusic.volume = 0.4;
+                        bgMusic.play().catch(() => {});
+                    }
+                    break;
+
+                case 'room_closed':
+                    closedOverlay.classList.add('visible');
+                    break;
+
+                case 'error':
+                    setStatus('Error', 'error');
+                    loadingOverlay.classList.remove('visible');
+                    queueOverlay.classList.remove('visible');
+                    break;
+
+                case 'session_ended':
+                    closedOverlay.querySelector('.closed-title').textContent = 'Session Ended';
+                    closedOverlay.querySelector('.closed-sub').textContent = msg.reason || 'Your session has ended';
+                    closedOverlay.classList.add('visible');
+                    break;
+            }
+        }
+
+        function enterModalMode() {
+            modalLayout.classList.add('active');
+            queueOverlay.classList.remove('visible');
+            loadingOverlay.classList.remove('visible');
+            resizeVideoCanvas();
+        }
+
+        let _frameSeq = 0;
+        let _nextDrawSeq = 1;
+        const _frameBuffer = {};
+        function displayFrame(b64) {
+            const seq = ++_frameSeq;
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'image/jpeg' });
+            createImageBitmap(blob).then(bmp => {
+                _frameBuffer[seq] = bmp;
+                while (_frameBuffer[_nextDrawSeq]) {
+                    videoCtx.drawImage(_frameBuffer[_nextDrawSeq], 0, 0, videoCanvas.width, videoCanvas.height);
+                    _frameBuffer[_nextDrawSeq].close();
+                    delete _frameBuffer[_nextDrawSeq];
+                    _nextDrawSeq++;
+                }
+            });
+        }
+
+        function showCaption(text, color) {
+            clearTimeout(captionFadeTimer);
+            clearInterval(captionTypeTimer);
+
+            captionText.textContent = '';
+            captionText.style.color = color || '#e0e0e0';
+            captionText.style.textShadow = `0 0 8px ${color || '#e0e0e0'}40, 0 1px 3px rgba(0,0,0,0.9)`;
+            captionText.className = 'caption-text visible';
+
+            const fullText = text || '';
+            let charIdx = 0;
+            const cursor = document.createElement('span');
+            cursor.className = 'caption-cursor';
+            cursor.style.background = color || 'var(--accent)';
+            captionText.appendChild(cursor);
+
+            captionTypeTimer = setInterval(() => {
+                if (charIdx < fullText.length) {
+                    cursor.remove();
+                    captionText.insertAdjacentText('beforeend', fullText[charIdx]);
+                    captionText.appendChild(cursor);
+                    charIdx++;
+                } else {
+                    clearInterval(captionTypeTimer);
+                    cursor.remove();
+                    captionFadeTimer = setTimeout(() => {
+                        captionText.className = 'caption-text fading';
+                    }, 4000);
+                }
+            }, 35);
+        }
+
+        function sendAction(keyboard, mouse) {
+            if (ws?.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'action', keyboard, mouse }));
+            }
+        }
+
+        function handleKeyTap(key, type) {
+            if (type === 'camera') {
+                lastMouse = key;
+                lastKeyboard = 'q';
+            } else {
+                lastKeyboard = key;
+                lastMouse = 'u';
+            }
+            sendAction(lastKeyboard, lastMouse);
+            // Action pulse on video area
+            const videoArea = document.querySelector('.video-area');
+            if (videoArea) {
+                videoArea.classList.add('action-pulse');
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    videoArea.style.transition = 'box-shadow 0.4s ease-out';
+                    videoArea.classList.remove('action-pulse');
+                    setTimeout(() => { videoArea.style.transition = ''; }, 400);
+                }));
+            }
+        }
+
+        function resizeVideoCanvas() {
+            const area = document.querySelector('.video-area');
+            if (!area) return;
+            const areaW = area.clientWidth;
+            const areaH = area.clientHeight;
+            const aspect = videoCanvas.width / videoCanvas.height;
+            let w, h;
+            if (areaW / areaH > aspect) {
+                h = areaH;
+                w = h * aspect;
+            } else {
+                w = areaW;
+                h = w / aspect;
+            }
+            videoCanvas.style.width = w + 'px';
+            videoCanvas.style.height = h + 'px';
+        }
+
+        window.addEventListener('resize', resizeVideoCanvas);
+
+        // Touch/click handlers for all keys
+        document.querySelectorAll('.key:not(.empty)').forEach(el => {
+            function handleTapEvent(e) {
+                e.preventDefault();
+                handleKeyTap(el.dataset.key, el.dataset.type);
+            }
+            el.addEventListener('touchstart', handleTapEvent, { passive: false });
+            el.addEventListener('click', handleTapEvent);
+        });
+
+        // Focus name input on load
+        nameInput.focus();
+    </script>
+</body>
+</html>

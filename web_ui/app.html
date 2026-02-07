@@ -1,0 +1,3077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ephemeral</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://js.hcaptcha.com/1/api.js?render=explicit&host=suno.com" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0a0a;
+            --bg-panel: rgba(10, 10, 10, 0.85);
+            --text: #e0e0e0;
+            --text-dim: #4a4a4a;
+            --text-muted: #333;
+            --accent: #7eb8a8;
+            --accent-glow: rgba(126, 184, 168, 0.15);
+            --accent-bright: #a3d4c5;
+            --border: rgba(255, 255, 255, 0.06);
+            --border-light: rgba(255, 255, 255, 0.10);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --font-body: 'Inter', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --transition-fast: 0.15s ease;
+            --transition-normal: 0.3s ease;
+            --transition-slow: 0.5s ease;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .app {
+            display: grid;
+            grid-template-columns: 1fr 260px;
+            grid-template-rows: auto 1fr;
+            height: 100vh;
+        }
+
+        /* Header */
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-decoration: none;
+            color: var(--text);
+            text-transform: uppercase;
+        }
+
+        .logo:hover {
+            color: var(--accent-bright);
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+        }
+
+        .header-meta strong {
+            font-family: var(--font-mono);
+        }
+
+        #resDisplay {
+            font-family: var(--font-mono);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            font-size: 10px;
+            color: var(--text-dim);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-dim);
+        }
+
+        .status-dot.connected {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .status-dot.waiting {
+            background: var(--accent);
+            animation: pulse-dot 1.5s ease-in-out infinite;
+        }
+
+        .status-dot.error {
+            background: #ff4444;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Video section */
+        .video-section {
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            padding: 0 16px 16px 16px;
+            gap: 12px;
+        }
+
+        .video-container {
+            flex: 1;
+            background: #000;
+            border: none;
+            border-radius: 0;
+            position: relative;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Multi-world grid */
+        .worlds-grid {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            gap: 4px;
+            padding: 4px;
+        }
+
+        .worlds-grid.worlds-1 { grid-template-columns: 1fr; padding: 0; gap: 0; }
+        .worlds-grid.worlds-2 { grid-template-columns: 1fr 1fr; }
+        .worlds-grid.worlds-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+        .world-cell {
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            border-radius: var(--radius-sm);
+        }
+
+        .world-cell.active {
+            border: 1px solid var(--accent);
+        }
+
+        .world-label {
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            font-size: 8px;
+            color: var(--text-dim);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Smaller captions in multi-world grids */
+        .worlds-grid.worlds-2 .caption-text,
+        .worlds-grid.worlds-4 .caption-text {
+            font-size: 11px;
+        }
+
+        .world-cell canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+
+        /* Legacy single canvas (used before setupWorlds is called) */
+        #videoCanvas {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+
+        .video-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 10px 14px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+        }
+
+        .caption-overlay {
+            position: absolute;
+            bottom: 10%;
+            left: 0;
+            right: 0;
+            text-align: center;
+            pointer-events: none;
+            padding: 0 10px;
+        }
+
+        .caption-text {
+            display: inline-block;
+            font-family: var(--font-body);
+            font-size: 16px;
+            font-weight: 400;
+            color: #e0e0e0;
+            text-shadow: 0 0 12px rgba(126, 184, 168, 0.3), 0 1px 4px rgba(0,0,0,0.9);
+            letter-spacing: 0.02em;
+            line-height: 1.5;
+            opacity: 0;
+            transition: opacity var(--transition-normal);
+        }
+
+        .caption-text.visible {
+            opacity: 1;
+        }
+
+        .caption-text.fading {
+            opacity: 0;
+            transition: opacity 1.5s ease;
+        }
+
+        .caption-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 16px;
+            background: var(--accent);
+            margin-left: 2px;
+            vertical-align: middle;
+            animation: cursor-breathe 1.2s ease-in-out infinite;
+        }
+
+        @keyframes cursor-breathe {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+
+        /* Image bar */
+        .image-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .image-bar-label {
+            font-size: 9px;
+            font-weight: 500;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .image-tabs {
+            display: flex;
+        }
+
+        .tab-btn {
+            padding: 5px 10px;
+            font-family: var(--font-body);
+            font-size: 9px;
+            font-weight: 500;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all var(--transition-fast);
+        }
+
+        .tab-btn:first-child { border-right: none; border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+        .tab-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+        .tab-btn:hover { border-color: var(--border-light); color: var(--text); }
+        .tab-btn.active { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+
+        .image-select-wrapper {
+            flex: 1;
+        }
+
+        .image-select-wrapper select {
+            width: 100%;
+            padding: 6px 10px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 10px;
+            cursor: pointer;
+            outline: none;
+            color-scheme: dark;
+        }
+
+        .image-select-wrapper select option {
+            background: #1a1a1a;
+            color: var(--text);
+            padding: 8px;
+        }
+
+        .image-select-wrapper select option:checked {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .upload-inline {
+            display: none;
+            flex: 1;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .upload-inline.active { display: flex; }
+
+        .upload-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: 1px dashed var(--border-light);
+            border-radius: var(--radius-sm);
+            color: var(--text-dim);
+            font-family: var(--font-body);
+            font-size: 10px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .upload-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .upload-preview {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+        }
+
+        .upload-preview.active { display: flex; }
+
+        .upload-preview img {
+            width: 40px;
+            height: 22px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            image-rendering: pixelated;
+        }
+
+        .upload-preview-name {
+            flex: 1;
+            font-size: 10px;
+            color: var(--text-dim);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .upload-remove {
+            padding: 4px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            line-height: 0;
+        }
+
+        .upload-remove:hover { color: #ff4444; }
+
+        /* Prompt bar */
+        .prompt-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .prompt-bar-label {
+            font-size: 9px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .prompt-input {
+            flex: 1;
+            padding: 6px 10px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 10px;
+            outline: none;
+            transition: border-color var(--transition-fast);
+        }
+
+        .prompt-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .prompt-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .prompt-badge {
+            font-size: 8px;
+            font-weight: 600;
+            color: var(--bg);
+            background: var(--accent);
+            padding: 2px 8px;
+            border-radius: 3px;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+
+        /* Control panel */
+        .control-panel {
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .section-title {
+            font-size: 9px;
+            font-weight: 500;
+            color: #777;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+        }
+
+        .section-title.sub {
+            font-size: 8px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        /* Key controls */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .key-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 3px;
+        }
+
+        .key {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 500;
+            color: #999;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            gap: 2px;
+        }
+
+        .key:hover:not(.disabled):not(.empty) {
+            border-color: rgba(255, 255, 255, 0.15);
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .key.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+        }
+
+        .key.empty { visibility: hidden; }
+        .key.disabled { opacity: 0.35; pointer-events: none; }
+
+        .key-hint {
+            font-family: var(--font-mono);
+            font-size: 7px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .key.active .key-hint { color: var(--bg); }
+        .key:hover:not(.disabled) .key-hint { color: #888; }
+
+        /* Sequence display */
+        .sequence-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-dim);
+        }
+
+        .sequence-step.active { color: var(--accent); }
+        .sequence-step.complete { color: var(--text); }
+        .sequence-value { font-weight: bold; min-width: 14px; }
+        .sequence-arrow { color: var(--text-muted); }
+
+        /* Hint */
+        .hint-text {
+            font-size: 10px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .hint-text code {
+            font-family: var(--font-mono);
+            color: var(--text-dim);
+        }
+
+        /* Buttons */
+        .music-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--accent-glow);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            margin-top: 6px;
+        }
+
+        .music-bar.generating {
+            border-color: rgba(126, 184, 168, 0.2);
+        }
+
+        .music-bar.error {
+            border-color: rgba(255, 68, 68, 0.2);
+            background: rgba(255, 68, 68, 0.05);
+        }
+
+        .music-bar.playing {
+            border-color: rgba(126, 184, 168, 0.3);
+            background: rgba(126, 184, 168, 0.08);
+        }
+
+        .music-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent);
+            flex-shrink: 0;
+        }
+
+        .music-dot.pulse {
+            animation: music-pulse 1.5s ease-in-out infinite;
+        }
+
+        .music-dot.error {
+            background: #ff4444;
+        }
+
+        .music-dot.playing {
+            background: var(--accent);
+            box-shadow: 0 0 6px var(--accent);
+        }
+
+        @keyframes music-pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        .music-label {
+            font-family: var(--font-body);
+            font-size: 9px;
+            color: var(--accent);
+            opacity: 0.8;
+            flex: 1;
+        }
+
+        .music-bar.error .music-label {
+            color: #ff4444;
+        }
+
+        .music-play-btn {
+            padding: 3px 10px;
+            font-family: var(--font-body);
+            font-size: 8px;
+            font-weight: 500;
+            background: transparent;
+            border: 1px solid rgba(126, 184, 168, 0.3);
+            border-radius: 3px;
+            color: var(--accent);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all var(--transition-fast);
+            display: none;
+        }
+
+        .music-play-btn:hover {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 6px;
+            margin-top: auto;
+        }
+
+        .btn-export {
+            background: transparent;
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-export:hover:not(:disabled) {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .export-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--accent-glow);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            margin-top: 6px;
+        }
+
+        .export-label {
+            font-family: var(--font-body);
+            font-size: 9px;
+            color: var(--accent);
+            opacity: 0.8;
+            flex: 1;
+        }
+
+        .export-progress {
+            width: 100%;
+            height: 2px;
+            background: var(--border);
+            margin-top: 4px;
+        }
+
+        .export-progress-bar {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 14px;
+            font-family: var(--font-body);
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--text);
+            color: var(--bg);
+        }
+
+        .btn:disabled { opacity: 0.3; pointer-events: none; }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-bright);
+            border-color: var(--accent-bright);
+        }
+
+        #fileInput { display: none; }
+
+        /* Fullscreen */
+        .fullscreen-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: var(--radius-sm);
+            color: var(--text-dim);
+            padding: 6px 9px;
+            cursor: pointer;
+            font-size: 14px;
+            z-index: 5;
+            transition: all var(--transition-fast);
+            line-height: 1;
+        }
+
+        .fullscreen-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent-bright);
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        .fullscreen-controls {
+            display: none;
+        }
+
+        .video-container:fullscreen {
+            border: none;
+        }
+
+        .video-container:fullscreen .fullscreen-controls {
+            display: flex;
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            align-items: center;
+            gap: 16px;
+            padding: 12px 20px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: var(--radius-lg);
+            z-index: 10;
+            opacity: 0.5;
+            transition: opacity var(--transition-normal);
+        }
+
+        .video-container:fullscreen .fullscreen-controls:hover {
+            opacity: 1;
+        }
+
+        /* Per-world controls overlay (shown in fullscreen for multi-world) */
+        .world-controls {
+            display: none;
+        }
+
+        .video-container:fullscreen .world-controls {
+            display: flex;
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 6px;
+            z-index: 10;
+            opacity: 0.4;
+            transition: opacity 0.3s;
+        }
+
+        .video-container:fullscreen .world-controls:hover {
+            opacity: 1;
+        }
+
+        .world-controls .key-grid {
+            gap: 1px;
+        }
+
+        .world-controls .key {
+            width: 22px;
+            height: 22px;
+            font-size: 8px;
+            background: rgba(21, 21, 21, 0.5);
+            border-color: rgba(51, 51, 51, 0.5);
+        }
+
+        .world-controls .key-hint {
+            display: none;
+        }
+
+        /* In multi-world fullscreen, hide the centered controls and show per-world ones */
+        .video-container:fullscreen .worlds-grid.worlds-2 ~ .fullscreen-controls,
+        .video-container:fullscreen .worlds-grid.worlds-4 ~ .fullscreen-controls {
+            display: none;
+        }
+
+        /* Floating stop/exit for multi-world fullscreen */
+        .fs-actions-float {
+            display: none;
+        }
+
+        .video-container:fullscreen .worlds-grid.worlds-2 ~ .fs-actions-float,
+        .video-container:fullscreen .worlds-grid.worlds-4 ~ .fs-actions-float {
+            display: flex;
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            gap: 4px;
+            z-index: 10;
+            opacity: 0.4;
+            transition: opacity 0.3s;
+        }
+
+        .video-container:fullscreen .fs-actions-float:hover {
+            opacity: 1;
+        }
+
+        /* Smaller captions in fullscreen multi-world */
+        .video-container:fullscreen .worlds-grid.worlds-2 .caption-text,
+        .video-container:fullscreen .worlds-grid.worlds-4 .caption-text {
+            font-size: 14px;
+        }
+
+        .video-container:fullscreen .worlds-grid.worlds-2 .caption-overlay,
+        .video-container:fullscreen .worlds-grid.worlds-4 .caption-overlay {
+            bottom: 60px;
+            padding: 0 20px;
+        }
+
+        .fullscreen-controls .key-grid {
+            gap: 2px;
+        }
+
+        .fullscreen-controls .key {
+            width: 32px;
+            height: 32px;
+            font-size: 10px;
+            background: rgba(21, 21, 21, 0.5);
+            border-color: rgba(51, 51, 51, 0.5);
+        }
+
+        .fullscreen-controls .key-hint {
+            font-size: 6px;
+        }
+
+        .fullscreen-controls .fs-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .fullscreen-controls .fs-btn,
+        .fs-actions-float .fs-btn {
+            padding: 5px 12px;
+            font-family: var(--font-body);
+            font-size: 9px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            background: rgba(0, 0, 0, 0.3);
+            color: rgba(224, 224, 224, 0.7);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            white-space: nowrap;
+        }
+
+        .fullscreen-controls .fs-btn:hover,
+        .fs-actions-float .fs-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent-bright);
+        }
+
+        .video-container:fullscreen .caption-overlay {
+            bottom: 170px;
+            padding: 0 80px;
+        }
+
+        .video-container:fullscreen .caption-text {
+            font-size: 22px;
+            line-height: 1.6;
+        }
+
+        .video-container:fullscreen .fullscreen-btn {
+            top: 20px;
+            right: 20px;
+        }
+
+        /* Room controls */
+        .room-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .room-btn {
+            width: 100%;
+            padding: 8px 12px;
+            font-family: var(--font-body);
+            font-size: 9px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .room-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .room-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .room-panel {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .room-panel.visible {
+            display: flex;
+        }
+
+        .room-qr {
+            background: #fff;
+            padding: 8px;
+            border-radius: var(--radius-sm);
+        }
+
+        .room-qr img {
+            display: block;
+            width: 120px;
+            height: 120px;
+            image-rendering: pixelated;
+        }
+
+        .room-url {
+            font-size: 9px;
+            color: var(--text-dim);
+            word-break: break-all;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        .room-players {
+            font-size: 9px;
+            color: var(--accent);
+            letter-spacing: 0.05em;
+        }
+
+
+        /* Modal player grid (up to 8 players) */
+        .modal-player-grid {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            gap: 4px;
+            padding: 4px;
+            background: #000;
+        }
+
+        .modal-player-grid.players-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        .modal-player-grid.players-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+        .modal-player-grid.players-3,
+        .modal-player-grid.players-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+        .modal-player-grid.players-5,
+        .modal-player-grid.players-6 { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+        .modal-player-grid.players-7,
+        .modal-player-grid.players-8 { grid-template-columns: 1fr 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+        .modal-player-cell {
+            position: relative;
+            background: #0a0a0a;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-sm);
+        }
+
+        .modal-player-cell canvas {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+        }
+
+        .modal-player-name {
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            font-family: var(--font-body);
+            font-size: 9px;
+            font-weight: 500;
+            color: var(--accent);
+            z-index: 2;
+            pointer-events: none;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+            background: rgba(0, 0, 0, 0.4);
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .modal-player-cell .caption-overlay {
+            position: absolute;
+            bottom: 10%;
+            left: 0;
+            right: 0;
+            text-align: center;
+            pointer-events: none;
+            padding: 0 10px;
+        }
+
+        .modal-player-cell .caption-text {
+            font-size: 11px;
+        }
+
+        .modal-player-cell .modal-player-waiting {
+            font-size: 9px;
+            color: var(--text-dim);
+            text-align: center;
+            letter-spacing: 0.05em;
+        }
+
+        /* ── Phase 5 Animations ── */
+
+        /* 5A: Mosaic world loading */
+        .mosaic-loading {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 3;
+        }
+
+        .mosaic-loading canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .mosaic-loading .mosaic-status {
+            position: absolute;
+            bottom: 24px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-family: var(--font-body);
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            z-index: 1;
+        }
+
+        /* 5B: Player join animation */
+        @keyframes cell-appear {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-player-cell {
+            animation: cell-appear 0.5s ease both;
+        }
+
+        /* 5C: Player disconnect fade */
+        .modal-player-cell.disconnecting {
+            opacity: 0;
+            transform: scale(0.9);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        /* 5E: Music arrival shimmer */
+        .video-container.music-shimmer::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: var(--radius-md);
+            background: linear-gradient(90deg, transparent 20%, rgba(126, 184, 168, 0.35) 50%, transparent 80%);
+            animation: shimmer-sweep 1.8s ease forwards;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        @keyframes shimmer-sweep {
+            0% { transform: translateX(-100%); opacity: 1; }
+            70% { opacity: 1; }
+            100% { transform: translateX(100%); opacity: 0; }
+        }
+
+        /* 5F: Room panel slide-up / QR scale-in */
+        .room-panel.visible {
+            animation: slide-up-fade 0.4s ease both;
+        }
+
+        @keyframes slide-up-fade {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .room-panel.visible .room-qr {
+            animation: scale-in 0.6s ease both;
+            animation-delay: 0.15s;
+        }
+
+        @keyframes scale-in {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* 5G: Solo-to-multiplayer cross-fade */
+        .worlds-grid.fade-out {
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal-player-grid.fade-in {
+            animation: fade-in 0.4s ease both;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* 5H: Action sent pulse */
+        .video-container.action-pulse {
+            box-shadow: inset 0 0 40px var(--accent-glow);
+        }
+
+
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header>
+            <a href="/" class="logo">Ephemeral</a>
+
+            <div class="header-meta">
+                <span>Block: <strong id="blockNum">0</strong></span>
+                <span id="resDisplay">640x352</span>
+            </div>
+
+            <div class="status-badge">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </header>
+
+        <div class="video-section">
+            <div class="video-container">
+                <div class="worlds-grid worlds-1" id="worldsGrid">
+                    <div class="world-cell active">
+                        <canvas id="videoCanvas" width="640" height="352"></canvas>
+                    </div>
+                </div>
+                <!-- captions are created per-world-cell by setupWorlds() -->
+                <div class="video-overlay">
+                    <span id="inputDisplay">waiting for input...</span>
+                </div>
+                <button class="fullscreen-btn" id="fullscreenBtn" title="Toggle fullscreen">&#x26F6;</button>
+                <div class="fullscreen-controls">
+                    <div>
+                        <div class="key-grid">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="i" data-type="camera"><span>I</span><span class="key-hint">up</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="j" data-type="camera"><span>J</span><span class="key-hint">left</span></div>
+                            <div class="key" data-key="u" data-type="camera"><span>U</span><span class="key-hint">none</span></div>
+                            <div class="key" data-key="l" data-type="camera"><span>L</span><span class="key-hint">right</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="k" data-type="camera"><span>K</span><span class="key-hint">down</span></div>
+                            <div class="key empty"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="key-grid">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="w" data-type="movement"><span>W</span><span class="key-hint">fwd</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="a" data-type="movement"><span>A</span><span class="key-hint">left</span></div>
+                            <div class="key" data-key="q" data-type="movement"><span>Q</span><span class="key-hint">none</span></div>
+                            <div class="key" data-key="d" data-type="movement"><span>D</span><span class="key-hint">right</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="s" data-type="movement"><span>S</span><span class="key-hint">back</span></div>
+                            <div class="key empty"></div>
+                        </div>
+                    </div>
+                    <div class="fs-actions">
+                        <button class="fs-btn" id="fsStopBtn">Stop</button>
+                        <button class="fs-btn" id="fsExitBtn">Exit</button>
+                    </div>
+                </div>
+                <div class="fs-actions-float">
+                    <button class="fs-btn" id="fsStopBtn2">Stop</button>
+                    <button class="fs-btn" id="fsExitBtn2">Exit</button>
+                </div>
+            </div>
+
+            <div class="image-bar">
+                <span class="image-bar-label">Source</span>
+                <div class="image-tabs">
+                    <button class="tab-btn" data-tab="select">Demo</button>
+                    <button class="tab-btn active" data-tab="upload">Upload</button>
+                </div>
+                <div class="image-select-wrapper" id="selectTab" style="display:none;">
+                    <select id="imageSelect">
+                        <option value="demo_images/universal/0000.png">universal/0000.png</option>
+                    </select>
+                </div>
+                <div class="upload-inline active" id="uploadTab">
+                    <button class="upload-btn" id="uploadBtn">Drop or select image</button>
+                    <div class="upload-preview" id="uploadPreview">
+                        <img id="previewImg" src="" alt="">
+                        <span class="upload-preview-name" id="previewName"></span>
+                        <button class="upload-remove" id="removeUpload">×</button>
+                    </div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+
+            <div class="prompt-bar">
+                <span class="prompt-bar-label">Prompt</span>
+                <input type="text" class="prompt-input" id="promptInput" placeholder="optional: describe the world to generate (uses Gemini)" />
+                <span class="prompt-badge">GEMINI</span>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div>
+                <div class="section-title">Controls</div>
+                <div class="controls-grid">
+                    <div>
+                        <div class="section-title sub">Camera</div>
+                        <div class="key-grid" id="cameraSection">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="i" data-type="camera"><span>I</span><span class="key-hint">up</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="j" data-type="camera"><span>J</span><span class="key-hint">left</span></div>
+                            <div class="key" data-key="u" data-type="camera"><span>U</span><span class="key-hint">none</span></div>
+                            <div class="key" data-key="l" data-type="camera"><span>L</span><span class="key-hint">right</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="k" data-type="camera"><span>K</span><span class="key-hint">down</span></div>
+                            <div class="key empty"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="section-title sub">Movement</div>
+                        <div class="key-grid" id="movementSection">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="w" data-type="movement"><span>W</span><span class="key-hint">fwd</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="a" data-type="movement"><span>A</span><span class="key-hint">left</span></div>
+                            <div class="key" data-key="q" data-type="movement"><span>Q</span><span class="key-hint">none</span></div>
+                            <div class="key" data-key="d" data-type="movement"><span>D</span><span class="key-hint">right</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="s" data-type="movement"><span>S</span><span class="key-hint">back</span></div>
+                            <div class="key empty"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="section-title">Sequence</div>
+                <div class="sequence-display">
+                    <div class="sequence-step" id="step1">
+                        cam: <span class="sequence-value" id="cameraValue">-</span>
+                    </div>
+                    <span class="sequence-arrow">→</span>
+                    <div class="sequence-step" id="step2">
+                        mov: <span class="sequence-value" id="moveValue">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hint-text">
+                Press any key to send. Hold to repeat action.
+            </div>
+
+            <div class="room-section">
+                <div class="section-title">Multiplayer</div>
+                <button class="room-btn" id="modalRoomBtn">Open Room</button>
+                <div class="room-panel" id="modalRoomPanel">
+                    <div class="room-qr" id="modalRoomQr"></div>
+                    <div class="room-url" id="modalRoomUrl"></div>
+                    <div class="room-players" id="modalRoomPlayers">0 / 2 players</div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary" id="startBtn">Enter Ephemeral</button>
+                <button class="btn" id="stopBtn" disabled>Stop</button>
+                <button class="btn btn-export" id="exportBtn" disabled style="display:none;">Export</button>
+            </div>
+
+            <div class="export-bar" id="exportBar" style="display:none;">
+                <div style="flex:1;">
+                    <span class="export-label" id="exportLabel">timelapse: ready</span>
+                    <div class="export-progress"><div class="export-progress-bar" id="exportProgress"></div></div>
+                </div>
+            </div>
+
+            <div class="music-bar" id="musicBar" style="display:none;">
+                <div class="music-dot" id="musicDot"></div>
+                <span class="music-label" id="musicLabel">music: waiting...</span>
+                <button class="music-play-btn" id="musicPlayBtn">play</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="hcaptcha-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center;">
+        <div id="hcaptcha-container"></div>
+    </div>
+    <audio id="bgMusic" loop preload="none"></audio>
+
+    <script>
+        let canvas = document.getElementById('videoCanvas');
+        let ctx = canvas.getContext('2d');
+        const worldsGrid = document.getElementById('worldsGrid');
+        let worldCanvases = [{canvas, ctx, captionEl: null}];  // array of {canvas, ctx, captionEl} per world
+        let numWorlds = 1;
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const blockNum = document.getElementById('blockNum');
+        const inputDisplay = document.getElementById('inputDisplay');
+        const cameraValue = document.getElementById('cameraValue');
+        const moveValue = document.getElementById('moveValue');
+        const step1 = document.getElementById('step1');
+        const step2 = document.getElementById('step2');
+        const cameraSection = document.getElementById('cameraSection');
+        const movementSection = document.getElementById('movementSection');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const imageSelect = document.getElementById('imageSelect');
+
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const selectTab = document.getElementById('selectTab');
+        const uploadTab = document.getElementById('uploadTab');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        const uploadPreview = document.getElementById('uploadPreview');
+        const previewImg = document.getElementById('previewImg');
+        const previewName = document.getElementById('previewName');
+        const removeUpload = document.getElementById('removeUpload');
+        const promptInput = document.getElementById('promptInput');
+        const bgMusic = document.getElementById('bgMusic');
+        const musicBar = document.getElementById('musicBar');
+        const musicLabel = document.getElementById('musicLabel');
+        const musicDot = document.getElementById('musicDot');
+        const musicPlayBtn = document.getElementById('musicPlayBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const exportBar = document.getElementById('exportBar');
+        const exportLabel = document.getElementById('exportLabel');
+        const exportProgress = document.getElementById('exportProgress');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+        const modalRoomBtn = document.getElementById('modalRoomBtn');
+        const modalRoomPanel = document.getElementById('modalRoomPanel');
+        const modalRoomQr = document.getElementById('modalRoomQr');
+        const modalRoomUrl = document.getElementById('modalRoomUrl');
+        const modalRoomPlayers = document.getElementById('modalRoomPlayers');
+
+        let modalRoomOpen = false;
+        let modalPlayerCells = {};  // player_id -> {canvas, ctx, captionEl, nameEl, cell}
+        let modalRecordedFrames = {};  // player_id -> [{b64, block, name, caption, captionColor}]
+        let modalPlayerNames = {};  // player_id -> name
+        let modalPlayerCaptions = {};  // player_id -> {text, color} (latest caption)
+
+        function setupWorlds(n, width, height) {
+            numWorlds = n;
+            const canvasW = width || canvas.width;
+            const canvasH = height || canvas.height;
+            worldsGrid.innerHTML = '';
+            worldsGrid.className = `worlds-grid worlds-${n}`;
+            worldCanvases = [];
+            for (let i = 0; i < n; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'world-cell' + (i === 0 ? ' active' : '');
+                const c = document.createElement('canvas');
+                c.width = canvasW;
+                c.height = canvasH;
+                cell.appendChild(c);
+                if (n > 1) {
+                    const label = document.createElement('div');
+                    label.className = 'world-label';
+                    label.textContent = `World ${i + 1}`;
+                    cell.appendChild(label);
+
+                    // Per-world fullscreen controls
+                    const wCtrl = document.createElement('div');
+                    wCtrl.className = 'world-controls';
+                    wCtrl.innerHTML = `
+                        <div class="key-grid">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="i" data-type="camera"><span>I</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="j" data-type="camera"><span>J</span></div>
+                            <div class="key" data-key="u" data-type="camera"><span>U</span></div>
+                            <div class="key" data-key="l" data-type="camera"><span>L</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="k" data-type="camera"><span>K</span></div>
+                            <div class="key empty"></div>
+                        </div>
+                        <div class="key-grid">
+                            <div class="key empty"></div>
+                            <div class="key" data-key="w" data-type="movement"><span>W</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="a" data-type="movement"><span>A</span></div>
+                            <div class="key" data-key="q" data-type="movement"><span>Q</span></div>
+                            <div class="key" data-key="d" data-type="movement"><span>D</span></div>
+                            <div class="key empty"></div>
+                            <div class="key" data-key="s" data-type="movement"><span>S</span></div>
+                            <div class="key empty"></div>
+                        </div>`;
+                    cell.appendChild(wCtrl);
+
+                    // Wire up click handlers on per-world keys
+                    wCtrl.querySelectorAll('.key').forEach(el => {
+                        el.addEventListener('click', () => {
+                            if (el.classList.contains('disabled') || el.classList.contains('empty')) return;
+                            const { key, type } = el.dataset;
+                            if (type === 'camera') handleCameraInput(key);
+                            else if (type === 'movement') handleMovementInput(key);
+                        });
+                    });
+                }
+                // Per-world caption overlay
+                const capOverlay = document.createElement('div');
+                capOverlay.className = 'caption-overlay';
+                const capSpan = document.createElement('span');
+                capSpan.className = 'caption-text';
+                capSpan.id = `captionText-${i}`;
+                capOverlay.appendChild(capSpan);
+                cell.appendChild(capOverlay);
+
+                worldsGrid.appendChild(cell);
+                worldCanvases.push({canvas: c, ctx: c.getContext('2d'), captionEl: capSpan});
+            }
+            // Update primary canvas/ctx references to world 0
+            canvas = worldCanvases[0].canvas;
+            ctx = worldCanvases[0].ctx;
+            // Defer resize to next frame so layout has computed cell dimensions
+            resizeCanvases();
+            requestAnimationFrame(() => resizeCanvases());
+        }
+
+        let captionFadeTimers = {};   // world_id -> timeout id
+        let captionTypeTimers = {};   // world_id -> interval id
+        let recordedFrames = [];
+        let pendingMusicUrls = null;  // stored when autoplay fails
+        let musicPendingPlay = false; // true when music is ready but autoplay was blocked
+        let generatedImageB64 = null; // Gemini-generated image, reused for Open Room
+        let lastSentKeyboard = 'q';
+        let lastSentMouse = 'u';
+        let activeCaptionText = '';
+        let activeCaptionColor = '';
+        function setMusicState(state, text) {
+            // state: 'generating' | 'error' | 'playing' | 'paused' | 'idle'
+            musicBar.style.display = 'flex';
+            musicBar.className = 'music-bar' + (state !== 'idle' ? ` ${state}` : '');
+            musicLabel.textContent = `music: ${text}`;
+            musicDot.className = 'music-dot' +
+                (state === 'generating' ? ' pulse' : '') +
+                (state === 'error' ? ' error' : '') +
+                ((state === 'playing' || state === 'paused') ? ' playing' : '');
+            musicPlayBtn.style.display = (state === 'paused') ? 'inline-block' : 'none';
+        }
+
+        // ── hCaptcha (invisible) for Suno music generation ──
+        const HCAPTCHA_SITEKEY = 'd65453de-3f1a-4aac-9366-a0f06e52b2ce';
+        const CAPTCHA_TIMEOUT_MS = 15000;
+        let hcaptchaWidgetId = null;
+        let pendingCaptchaResolve = null;
+
+        const hcaptchaOverlay = document.getElementById('hcaptcha-overlay');
+
+        function hideHcaptchaOverlay() {
+            hcaptchaOverlay.style.display = 'none';
+        }
+
+        function initHcaptcha() {
+            if (typeof hcaptcha === 'undefined') {
+                console.log('[hcaptcha] Library not loaded yet, retrying in 500ms...');
+                setTimeout(initHcaptcha, 500);
+                return;
+            }
+            try {
+                hcaptchaWidgetId = hcaptcha.render('hcaptcha-container', {
+                    sitekey: HCAPTCHA_SITEKEY,
+                    size: 'invisible',
+                    'open-callback': () => {
+                        // Challenge visible — show the overlay so user can interact
+                        console.log('[hcaptcha] Challenge opened — showing overlay');
+                        hcaptchaOverlay.style.display = 'flex';
+                    },
+                    callback: (token) => {
+                        console.log('[hcaptcha] Success callback, token length:', token?.length);
+                        hideHcaptchaOverlay();
+                        if (pendingCaptchaResolve) { pendingCaptchaResolve(token); pendingCaptchaResolve = null; }
+                    },
+                    'error-callback': (err) => {
+                        console.warn('[hcaptcha] Error callback:', err);
+                        hideHcaptchaOverlay();
+                        if (pendingCaptchaResolve) { pendingCaptchaResolve(''); pendingCaptchaResolve = null; }
+                    },
+                    'expired-callback': () => {
+                        console.warn('[hcaptcha] Token expired');
+                        hideHcaptchaOverlay();
+                        if (pendingCaptchaResolve) { pendingCaptchaResolve(''); pendingCaptchaResolve = null; }
+                    },
+                    'chalexpired-callback': () => {
+                        console.warn('[hcaptcha] Challenge expired');
+                        hideHcaptchaOverlay();
+                        if (pendingCaptchaResolve) { pendingCaptchaResolve(''); pendingCaptchaResolve = null; }
+                    },
+                    'close-callback': () => {
+                        console.warn('[hcaptcha] Challenge closed by user');
+                        hideHcaptchaOverlay();
+                        if (pendingCaptchaResolve) { pendingCaptchaResolve(''); pendingCaptchaResolve = null; }
+                    },
+                });
+                console.log('[hcaptcha] Widget rendered, id:', hcaptchaWidgetId);
+            } catch (e) {
+                console.error('[hcaptcha] Render failed:', e);
+            }
+        }
+        setTimeout(initHcaptcha, 1000);
+
+        function getCaptchaToken() {
+            return new Promise((resolve) => {
+                if (typeof hcaptcha === 'undefined') {
+                    console.warn('[hcaptcha] Library not loaded — skipping captcha');
+                    resolve('');
+                    return;
+                }
+                if (hcaptchaWidgetId === null) {
+                    console.warn('[hcaptcha] Widget not initialized — skipping captcha');
+                    resolve('');
+                    return;
+                }
+                // Timeout: if hcaptcha never calls back, resolve empty
+                const timer = setTimeout(() => {
+                    console.warn('[hcaptcha] Execute timed out after', CAPTCHA_TIMEOUT_MS, 'ms');
+                    pendingCaptchaResolve = null;
+                    resolve('');
+                }, CAPTCHA_TIMEOUT_MS);
+
+                pendingCaptchaResolve = (token) => {
+                    clearTimeout(timer);
+                    resolve(token);
+                };
+                try {
+                    console.log('[hcaptcha] Executing...');
+                    hcaptcha.execute(hcaptchaWidgetId);
+                } catch (e) {
+                    clearTimeout(timer);
+                    console.error('[hcaptcha] Execute threw:', e);
+                    pendingCaptchaResolve = null;
+                    resolve('');
+                }
+            });
+        }
+
+        let ws = null;
+        let isRunning = false;
+        let inputStep = 0;
+        let currentCamera = null;
+        let currentMovement = null;
+        let uploadedImageData = null;
+
+        const CAMERA_KEYS = ['i', 'j', 'k', 'l', 'u'];
+        const MOVEMENT_KEYS = ['w', 'a', 's', 'd', 'q'];
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                if (btn.dataset.tab === 'select') {
+                    selectTab.style.display = 'block';
+                    uploadTab.classList.remove('active');
+                } else {
+                    selectTab.style.display = 'none';
+                    uploadTab.classList.add('active');
+                }
+            });
+        });
+
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) handleImageUpload(e.target.files[0]);
+        });
+
+        uploadBtn.addEventListener('dragover', (e) => { e.preventDefault(); uploadBtn.style.borderColor = 'var(--accent)'; });
+        uploadBtn.addEventListener('dragleave', () => { uploadBtn.style.borderColor = ''; });
+        uploadBtn.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBtn.style.borderColor = '';
+            if (e.dataTransfer.files[0]?.type.startsWith('image/')) handleImageUpload(e.dataTransfer.files[0]);
+        });
+
+        document.addEventListener('paste', (e) => {
+            for (const item of e.clipboardData?.items || []) {
+                if (item.type.startsWith('image/')) {
+                    tabBtns.forEach(b => b.classList.remove('active'));
+                    document.querySelector('[data-tab="upload"]').classList.add('active');
+                    selectTab.style.display = 'none';
+                    uploadTab.classList.add('active');
+                    handleImageUpload(item.getAsFile());
+                    break;
+                }
+            }
+        });
+
+        function handleImageUpload(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                uploadedImageData = e.target.result;
+                previewImg.src = uploadedImageData;
+                previewName.textContent = file.name;
+                uploadBtn.style.display = 'none';
+                uploadPreview.classList.add('active');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        removeUpload.addEventListener('click', () => {
+            uploadedImageData = null;
+            fileInput.value = '';
+            uploadPreview.classList.remove('active');
+            uploadBtn.style.display = '';
+        });
+
+        async function loadImages() {
+            try {
+                const res = await fetch('/api/images');
+                const data = await res.json();
+                const images = data.images.filter(img => img.includes('universal'));
+                imageSelect.innerHTML = '';
+                images.sort().forEach(img => {
+                    const opt = document.createElement('option');
+                    opt.value = img;
+                    opt.textContent = img.split('/').pop();
+                    imageSelect.appendChild(opt);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        function setStatus(text, state = '') {
+            statusText.textContent = text;
+            statusDot.className = 'status-dot ' + state;
+        }
+
+        function resetInputState() {
+            inputStep = 0;
+            currentCamera = currentMovement = null;
+            cameraValue.textContent = moveValue.textContent = '-';
+            step1.classList.remove('active', 'complete');
+            step2.classList.remove('active', 'complete');
+            updateKeyStates();
+        }
+
+        function startInputSequence() {
+            inputStep = 1;  // 1 = waiting for any input
+            currentCamera = currentMovement = null;
+            cameraValue.textContent = moveValue.textContent = '-';
+            step1.classList.remove('complete');
+            step2.classList.remove('active', 'complete');
+            inputDisplay.textContent = 'press any key...';
+            updateKeyStates();
+        }
+
+        function updateKeyStates() {
+            // Enable all keys when waiting for input (both sidebar and fullscreen overlay)
+            const enabled = inputStep === 1;
+            document.querySelectorAll('.key[data-type="camera"]:not(.empty)').forEach(k => {
+                k.classList.toggle('disabled', !enabled);
+                k.classList.remove('active');
+            });
+            document.querySelectorAll('.key[data-type="movement"]:not(.empty)').forEach(k => {
+                k.classList.toggle('disabled', !enabled);
+                k.classList.remove('active');
+            });
+        }
+
+        function handleCameraInput(key) {
+            if (inputStep !== 1) return;
+            // Camera key pressed: use this camera + Q (no movement)
+            currentCamera = key;
+            currentMovement = 'q';
+
+            cameraValue.textContent = key.toUpperCase();
+            moveValue.textContent = 'Q';
+            step1.classList.add('complete');
+            step2.classList.add('complete');
+            inputStep = 0;
+            updateKeyStates();
+            highlightKey(key, 'camera');
+            highlightKey('q', 'movement');
+            inputDisplay.textContent = `sent: ${key.toUpperCase()} + Q`;
+            sendAction();
+        }
+
+        function handleMovementInput(key) {
+            if (inputStep !== 1) return;
+            // Movement key pressed: use U (no camera) + this movement
+            currentCamera = 'u';
+            currentMovement = key;
+
+            cameraValue.textContent = 'U';
+            moveValue.textContent = key.toUpperCase();
+            step1.classList.add('complete');
+            step2.classList.add('complete');
+            inputStep = 0;
+            updateKeyStates();
+            highlightKey('u', 'camera');
+            highlightKey(key, 'movement');
+            inputDisplay.textContent = `sent: U + ${key.toUpperCase()}`;
+            sendAction();
+        }
+
+        function highlightKey(key, type) {
+            document.querySelectorAll(`.key[data-key="${key}"][data-type="${type}"]`).forEach(el => {
+                el.classList.add('active');
+                setTimeout(() => el.classList.remove('active'), 200);
+            });
+        }
+
+        function sendAction() {
+            if (ws?.readyState === WebSocket.OPEN && currentCamera && currentMovement) {
+                ws.send(JSON.stringify({ type: 'action', keyboard: currentMovement, mouse: currentCamera }));
+                lastSentKeyboard = currentMovement;
+                lastSentMouse = currentCamera;
+                setStatus('Processing...', 'waiting');
+                triggerActionPulse();
+                // User gesture — try starting music if autoplay was blocked
+                if (musicPendingPlay && bgMusic.src) {
+                    bgMusic.play().then(() => {
+                        musicPendingPlay = false;
+                        setMusicState('playing', 'playing');
+                    }).catch(() => {});
+                }
+            }
+        }
+
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${location.host}/ws`);
+            ws.onopen = () => { setStatus('Connected', 'connected'); startBtn.disabled = false; };
+            ws.onclose = () => { setStatus('Disconnected', 'error'); startBtn.disabled = stopBtn.disabled = true; isRunning = false; setTimeout(connect, 2000); };
+            ws.onerror = () => setStatus('Error', 'error');
+            ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+        }
+
+        function handleMessage(msg) {
+            switch (msg.type) {
+                case 'frame': displayFrame(msg.data, msg.block, msg.world_id || 0); blockNum.textContent = msg.block; break;
+                case 'ready': {
+                    setStatus('Ready', 'waiting');
+                    stopMosaicLoading();
+                    const numW = msg.num_worlds || 1;
+                    let resW, resH;
+                    if (msg.resolution) {
+                        [resW, resH] = msg.resolution.split('x').map(Number);
+                        document.getElementById('resDisplay').textContent = msg.resolution;
+                    }
+                    setupWorlds(numW, resW, resH);
+                    break;
+                }
+                case 'request_action':
+                    // Only prompt for input on world 0 (host world)
+                    if ((msg.world_id || 0) === 0) {
+                        setStatus(`Block ${msg.block}`, 'waiting');
+                        startInputSequence();
+                    }
+                    break;
+                case 'block_complete':
+                    // Only update UI state based on world 0's blocks
+                    if ((msg.world_id || 0) === 0) {
+                        setStatus(`Block ${msg.block} done`, 'connected');
+                        resetInputState();
+                    }
+                    break;
+                case 'generating_image':
+                    setStatus('Gemini generating...', 'waiting');
+                    inputDisplay.textContent = msg.message || 'generating world with Gemini...';
+                    startMosaicLoading(null);
+                    break;
+                case 'image_preview': {
+                    generatedImageB64 = msg.data;
+                    const previewImage = new Image();
+                    previewImage.onload = () => {
+                        worldCanvases.forEach(wc => wc.ctx.drawImage(previewImage, 0, 0, wc.canvas.width, wc.canvas.height));
+                    };
+                    previewImage.src = 'data:image/jpeg;base64,' + msg.data;
+                    inputDisplay.textContent = 'image generated, starting inference...';
+                    setStatus('Encoding...', 'waiting');
+                    startMosaicLoading(msg.data);
+                    break;
+                }
+                case 'complete': case 'stopped':
+                    setStatus(msg.type === 'complete' ? 'Complete' : 'Stopped', 'connected');
+                    stopMosaicLoading();
+                    isRunning = false; startBtn.disabled = false; stopBtn.disabled = true;
+                    resetInputState(); inputDisplay.textContent = msg.type;
+                    if (recordedFrames.length > 1) {
+                        exportBtn.style.display = '';
+                        exportBtn.disabled = false;
+                        exportBar.style.display = 'flex';
+                        exportLabel.textContent = `timelapse: ${recordedFrames.length} frames ready`;
+                        exportProgress.style.width = '0%';
+                    }
+                    break;
+                case 'error':
+                    setStatus(msg.message || 'Error', 'error'); isRunning = false;
+                    stopMosaicLoading();
+                    startBtn.disabled = false; stopBtn.disabled = true; resetInputState(); break;
+                case 'caption': {
+                    // Typewriter effect driven locally — per-world captions
+                    const capWorldId = msg.world_id || 0;
+                    const wc = worldCanvases[capWorldId];
+                    const capEl = wc ? wc.captionEl : null;
+                    if (!capEl) break;
+
+                    clearTimeout(captionFadeTimers[capWorldId]);
+                    clearInterval(captionTypeTimers[capWorldId]);
+                    capEl.textContent = '';
+                    capEl.style.color = msg.color || '#e0e0e0';
+                    capEl.style.textShadow = `0 0 8px ${msg.color || '#e0e0e0'}40, 0 1px 3px rgba(0,0,0,0.9)`;
+                    capEl.className = 'caption-text visible';
+
+                    const fullCaption = msg.text || '';
+                    // Track world 0 caption for timelapse recording
+                    if (capWorldId === 0) {
+                        activeCaptionText = fullCaption;
+                        activeCaptionColor = msg.color || '#e0e0e0';
+                    }
+                    let charIdx = 0;
+                    const typeCursor = document.createElement('span');
+                    typeCursor.className = 'caption-cursor';
+                    typeCursor.style.background = msg.color || 'var(--accent)';
+                    capEl.appendChild(typeCursor);
+
+                    captionTypeTimers[capWorldId] = setInterval(() => {
+                        if (charIdx < fullCaption.length) {
+                            typeCursor.remove();
+                            capEl.insertAdjacentText('beforeend', fullCaption[charIdx]);
+                            capEl.appendChild(typeCursor);
+                            charIdx++;
+                        } else {
+                            clearInterval(captionTypeTimers[capWorldId]);
+                            typeCursor.remove();
+                            captionFadeTimers[capWorldId] = setTimeout(() => {
+                                capEl.className = 'caption-text fading';
+                                if (capWorldId === 0) {
+                                    activeCaptionText = '';
+                                    activeCaptionColor = '';
+                                }
+                            }, 4000);
+                        }
+                    }, 35);
+                    break;
+                }
+                case 'music_status':
+                    setMusicState('generating', msg.message || '...');
+                    break;
+                case 'music_ready':
+                    if (msg.audio_urls && msg.audio_urls.length > 0) {
+                        pendingMusicUrls = msg.audio_urls;
+                        bgMusic.src = msg.audio_urls[0];
+                        bgMusic.volume = 0.4;
+                        bgMusic.load();
+                        // Trigger music shimmer
+                        const vc = document.querySelector('.video-container');
+                        vc.classList.remove('music-shimmer');
+                        void vc.offsetWidth; // force reflow
+                        vc.classList.add('music-shimmer');
+                        setTimeout(() => vc.classList.remove('music-shimmer'), 1600);
+                        bgMusic.play().then(() => {
+                            musicPendingPlay = false;
+                            setMusicState('playing', msg.title || 'playing');
+                        }).catch(() => {
+                            // Autoplay blocked — next user gesture (key press or play btn) will start it
+                            musicPendingPlay = true;
+                            setMusicState('paused', (msg.title || 'ready') + ' — click play');
+                        });
+                    } else {
+                        setMusicState('error', 'no audio returned');
+                    }
+                    break;
+
+                // ── Modal Room messages ──
+                case 'modal_room_opened': {
+                    modalRoomOpen = true;
+                    modalRoomBtn.textContent = 'Close Room';
+                    modalRoomBtn.classList.add('active');
+                    modalRoomPanel.classList.add('visible');
+                    const roomPath = new URL(msg.url).pathname;
+                    const publicUrl = location.origin + roomPath;
+                    modalRoomUrl.textContent = publicUrl;
+                    modalRoomPlayers.textContent = '0 / 2 players';
+                    const qr = qrcode(0, 'M');
+                    qr.addData(publicUrl);
+                    qr.make();
+                    modalRoomQr.innerHTML = qr.createImgTag(3, 0);
+                    // Cross-fade: solo worlds grid out
+                    worldsGrid.classList.add('fade-out');
+                    setTimeout(() => { worldsGrid.style.display = 'none'; worldsGrid.classList.remove('fade-out'); }, 400);
+                    // Clear previous room recording
+                    modalRecordedFrames = {};
+                    modalPlayerNames = {};
+                    modalPlayerCaptions = {};
+                    exportBtn.style.display = 'none';
+                    exportBar.style.display = 'none';
+                    break;
+                }
+
+                case 'modal_room_closed': {
+                    const totalRoomFrames = Object.values(modalRecordedFrames).reduce((s, f) => s + f.length, 0);
+                    resetModalRoomUI();
+                    if (totalRoomFrames > 0) {
+                        exportBtn.style.display = '';
+                        exportBtn.disabled = false;
+                        exportBar.style.display = 'flex';
+                        const playerCount = Object.keys(modalRecordedFrames).length;
+                        exportLabel.textContent = `room export: ${playerCount} players, ${totalRoomFrames} frames ready`;
+                        exportProgress.style.width = '0%';
+                    }
+                    break;
+                }
+
+                case 'modal_room_update':
+                    modalRoomPlayers.textContent = `${msg.active_count} / ${msg.max_active} players`;
+                    if (msg.players) {
+                        setupModalGrid(msg.players);
+                    }
+                    break;
+
+                case 'modal_player_frame':
+                    displayModalPlayerFrame(msg.player_id, msg.data);
+                    if (msg.player_name) modalPlayerNames[msg.player_id] = msg.player_name;
+                    if (!modalRecordedFrames[msg.player_id]) modalRecordedFrames[msg.player_id] = [];
+                    modalRecordedFrames[msg.player_id].push({
+                        b64: msg.data,
+                        block: msg.block || 0,
+                        name: modalPlayerNames[msg.player_id] || msg.player_id,
+                        caption: (modalPlayerCaptions[msg.player_id] || {}).text || '',
+                        captionColor: (modalPlayerCaptions[msg.player_id] || {}).color || '',
+                    });
+                    break;
+
+                case 'modal_player_caption':
+                    showModalPlayerCaption(msg.player_id, msg.text, msg.color);
+                    modalPlayerCaptions[msg.player_id] = { text: msg.text, color: msg.color };
+                    break;
+            }
+        }
+
+        const _soloFrameSeq = {};
+        const _soloNextDraw = {};
+        const _soloFrameBuffer = {};
+        function displayFrame(b64, block, worldId) {
+            const wc = worldCanvases[worldId] || worldCanvases[0];
+            if (!_soloFrameSeq[worldId]) { _soloFrameSeq[worldId] = 0; _soloNextDraw[worldId] = 1; _soloFrameBuffer[worldId] = {}; }
+            const seq = ++_soloFrameSeq[worldId];
+            // Decode base64 → binary → Blob → createImageBitmap (hardware-accelerated)
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'image/jpeg' });
+            createImageBitmap(blob).then(bmp => {
+                _soloFrameBuffer[worldId][seq] = bmp;
+                while (_soloFrameBuffer[worldId][_soloNextDraw[worldId]]) {
+                    const s = _soloNextDraw[worldId];
+                    wc.ctx.drawImage(_soloFrameBuffer[worldId][s], 0, 0, wc.canvas.width, wc.canvas.height);
+                    _soloFrameBuffer[worldId][s].close();
+                    delete _soloFrameBuffer[worldId][s];
+                    _soloNextDraw[worldId]++;
+                }
+                recordedFrames.push({
+                    b64,
+                    block,
+                    worldId,
+                    keyboard: lastSentKeyboard,
+                    mouse: lastSentMouse,
+                    caption: activeCaptionText,
+                    captionColor: activeCaptionColor,
+                });
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target === promptInput) return;
+            const k = e.key.toLowerCase();
+            if (CAMERA_KEYS.includes(k)) handleCameraInput(k);
+            else if (MOVEMENT_KEYS.includes(k)) handleMovementInput(k);
+        });
+
+        document.querySelectorAll('.key').forEach(el => {
+            el.addEventListener('click', () => {
+                if (el.classList.contains('disabled')) return;
+                const { key, type } = el.dataset;
+                if (type === 'camera') handleCameraInput(key);
+                else if (type === 'movement') handleMovementInput(key);
+            });
+        });
+
+        // ── Modal Room ──
+        function setupModalGrid(players) {
+            // players: array of {player_id, name, status}
+            const activePlayers = players.filter(p => p.status === 'active' || p.status === 'initializing');
+            const count = Math.max(activePlayers.length, 1);
+            const container = document.querySelector('.video-container');
+
+            // Remove existing worlds grid content (solo mode)
+            worldsGrid.style.display = 'none';
+
+            // Create or update modal grid
+            let grid = container.querySelector('.modal-player-grid');
+            if (!grid) {
+                grid = document.createElement('div');
+                grid.className = 'modal-player-grid fade-in';
+                container.appendChild(grid);
+            }
+
+            // Update grid class for layout
+            grid.className = 'modal-player-grid players-' + Math.min(count, 8);
+
+            // Track which players we already have cells for
+            const existingIds = new Set(Object.keys(modalPlayerCells));
+            const newIds = new Set(activePlayers.map(p => p.player_id));
+
+            // Remove cells for players that left (with fade-out animation)
+            for (const pid of existingIds) {
+                if (!newIds.has(pid)) {
+                    const cellInfo = modalPlayerCells[pid];
+                    if (cellInfo.cell.parentElement) {
+                        cellInfo.cell.classList.add('disconnecting');
+                        setTimeout(() => {
+                            if (cellInfo.cell.parentElement) cellInfo.cell.remove();
+                        }, 400);
+                    }
+                    delete modalPlayerCells[pid];
+                }
+            }
+
+            // Add cells for new players
+            for (const p of activePlayers) {
+                if (!modalPlayerCells[p.player_id]) {
+                    const cell = document.createElement('div');
+                    cell.className = 'modal-player-cell';
+
+                    const c = document.createElement('canvas');
+                    c.width = 640;
+                    c.height = 352;
+                    cell.appendChild(c);
+
+                    const nameLabel = document.createElement('div');
+                    nameLabel.className = 'modal-player-name';
+                    nameLabel.textContent = p.name;
+                    cell.appendChild(nameLabel);
+
+                    if (p.status === 'initializing') {
+                        const waiting = document.createElement('div');
+                        waiting.className = 'modal-player-waiting';
+                        waiting.textContent = 'loading...';
+                        cell.appendChild(waiting);
+                    }
+
+                    const capOverlay = document.createElement('div');
+                    capOverlay.className = 'caption-overlay';
+                    const capSpan = document.createElement('span');
+                    capSpan.className = 'caption-text';
+                    capOverlay.appendChild(capSpan);
+                    cell.appendChild(capOverlay);
+
+                    grid.appendChild(cell);
+                    modalPlayerCells[p.player_id] = {
+                        canvas: c,
+                        ctx: c.getContext('2d'),
+                        captionEl: capSpan,
+                        nameEl: nameLabel,
+                        cell: cell,
+                    };
+                } else {
+                    // Update name/status
+                    const cellInfo = modalPlayerCells[p.player_id];
+                    cellInfo.nameEl.textContent = p.name;
+                    // Remove waiting indicator if now active
+                    if (p.status === 'active') {
+                        const waiting = cellInfo.cell.querySelector('.modal-player-waiting');
+                        if (waiting) waiting.remove();
+                    }
+                }
+            }
+
+            // Resize canvases to fit cells
+            resizeModalCanvases();
+        }
+
+        function resizeModalCanvases() {
+            for (const pid of Object.keys(modalPlayerCells)) {
+                const info = modalPlayerCells[pid];
+                const cell = info.cell;
+                if (!cell.parentElement) continue;
+                const cellWidth = cell.clientWidth;
+                const cellHeight = cell.clientHeight;
+                if (!cellWidth || !cellHeight) continue;
+                const aspectRatio = info.canvas.width / info.canvas.height;
+                let width, height;
+                if (cellWidth / cellHeight > aspectRatio) {
+                    height = cellHeight;
+                    width = height * aspectRatio;
+                } else {
+                    width = cellWidth;
+                    height = width / aspectRatio;
+                }
+                info.canvas.style.width = width + 'px';
+                info.canvas.style.height = height + 'px';
+            }
+        }
+
+        const _modalPlayerFrameSeq = {};
+        const _modalPlayerNextDraw = {};
+        const _modalPlayerFrameBuffer = {};
+        function displayModalPlayerFrame(playerId, b64) {
+            const info = modalPlayerCells[playerId];
+            if (!info) return;
+            const waiting = info.cell.querySelector('.modal-player-waiting');
+            if (waiting) waiting.remove();
+            if (!_modalPlayerFrameSeq[playerId]) { _modalPlayerFrameSeq[playerId] = 0; _modalPlayerNextDraw[playerId] = 1; _modalPlayerFrameBuffer[playerId] = {}; }
+            const seq = ++_modalPlayerFrameSeq[playerId];
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'image/jpeg' });
+            createImageBitmap(blob).then(bmp => {
+                _modalPlayerFrameBuffer[playerId][seq] = bmp;
+                while (_modalPlayerFrameBuffer[playerId][_modalPlayerNextDraw[playerId]]) {
+                    const s = _modalPlayerNextDraw[playerId];
+                    info.ctx.drawImage(_modalPlayerFrameBuffer[playerId][s], 0, 0, info.canvas.width, info.canvas.height);
+                    _modalPlayerFrameBuffer[playerId][s].close();
+                    delete _modalPlayerFrameBuffer[playerId][s];
+                    _modalPlayerNextDraw[playerId]++;
+                }
+            });
+        }
+
+        function showModalPlayerCaption(playerId, text, color) {
+            const info = modalPlayerCells[playerId];
+            if (!info || !info.captionEl) return;
+            const capEl = info.captionEl;
+            const timerId = 'modal_' + playerId;
+
+            clearTimeout(captionFadeTimers[timerId]);
+            clearInterval(captionTypeTimers[timerId]);
+            capEl.textContent = '';
+            capEl.style.color = color || '#e0e0e0';
+            capEl.style.textShadow = `0 0 8px ${color || '#e0e0e0'}40, 0 1px 3px rgba(0,0,0,0.9)`;
+            capEl.className = 'caption-text visible';
+
+            let charIdx = 0;
+            const typeCursor = document.createElement('span');
+            typeCursor.className = 'caption-cursor';
+            typeCursor.style.background = color || 'var(--accent)';
+            capEl.appendChild(typeCursor);
+
+            captionTypeTimers[timerId] = setInterval(() => {
+                if (charIdx < text.length) {
+                    typeCursor.remove();
+                    capEl.insertAdjacentText('beforeend', text[charIdx]);
+                    capEl.appendChild(typeCursor);
+                    charIdx++;
+                } else {
+                    clearInterval(captionTypeTimers[timerId]);
+                    typeCursor.remove();
+                    captionFadeTimers[timerId] = setTimeout(() => {
+                        capEl.className = 'caption-text fading';
+                    }, 4000);
+                }
+            }, 35);
+        }
+
+        function resetModalRoomUI() {
+            modalRoomOpen = false;
+            modalRoomBtn.textContent = 'Open Room';
+            modalRoomBtn.classList.remove('active');
+            modalRoomPanel.classList.remove('visible');
+            modalRoomQr.innerHTML = '';
+            modalRoomUrl.textContent = '';
+            modalRoomPlayers.textContent = '0 / 2 players';
+            // Clear modal grid
+            const container = document.querySelector('.video-container');
+            const grid = container.querySelector('.modal-player-grid');
+            if (grid) grid.remove();
+            modalPlayerCells = {};
+            // Restore worlds grid for solo mode
+            worldsGrid.style.display = '';
+            // Clean up caption timers
+            for (const key of Object.keys(captionFadeTimers)) {
+                if (key.startsWith('modal_')) {
+                    clearTimeout(captionFadeTimers[key]);
+                    delete captionFadeTimers[key];
+                }
+            }
+            for (const key of Object.keys(captionTypeTimers)) {
+                if (key.startsWith('modal_')) {
+                    clearInterval(captionTypeTimers[key]);
+                    delete captionTypeTimers[key];
+                }
+            }
+        }
+
+        modalRoomBtn.addEventListener('click', () => {
+            if (ws?.readyState !== WebSocket.OPEN) return;
+            if (!modalRoomOpen) {
+                const prompt = promptInput.value.trim();
+                const isUpload = document.querySelector('[data-tab="upload"]').classList.contains('active');
+                const image = isUpload ? (uploadedImageData || null) : imageSelect.value;
+                const msg = { type: 'open_modal_room', mode: 'universal' };
+                if (generatedImageB64) {
+                    // Reuse the Gemini-generated image (from solo play or prior generation)
+                    msg.seed_image_b64 = generatedImageB64;
+                    inputDisplay.textContent = 'opening room with generated image...';
+                    setStatus('Opening room...', 'waiting');
+                } else if (prompt) {
+                    // Generate new image with Gemini
+                    if (image) msg.image = image;
+                    msg.prompt = prompt;
+                    inputDisplay.textContent = 'generating world with Gemini...';
+                    setStatus('Generating image...', 'waiting');
+                } else if (image) {
+                    // Use selected/uploaded image directly
+                    msg.image = image;
+                    inputDisplay.textContent = 'opening room...';
+                    setStatus('Opening room...', 'waiting');
+                } else {
+                    inputDisplay.textContent = 'provide an image or prompt first';
+                    return;
+                }
+                ws.send(JSON.stringify(msg));
+            } else {
+                ws.send(JSON.stringify({ type: 'close_modal_room' }));
+            }
+        });
+
+        startBtn.addEventListener('click', async () => {
+            if (ws?.readyState === WebSocket.OPEN) {
+                isRunning = true; startBtn.disabled = true; stopBtn.disabled = false;
+                resetInputState();
+                bgMusic.pause();
+                bgMusic.src = '';
+                pendingMusicUrls = null;
+                musicPendingPlay = false;
+                musicBar.style.display = 'none';
+                musicBar.className = 'music-bar';
+                musicPlayBtn.style.display = 'none';
+                recordedFrames = [];
+                exportBtn.style.display = 'none';
+                exportBar.style.display = 'none';
+                // Clear per-world caption timers
+                Object.values(captionFadeTimers).forEach(t => clearTimeout(t));
+                Object.values(captionTypeTimers).forEach(t => clearInterval(t));
+                captionFadeTimers = {};
+                captionTypeTimers = {};
+                activeCaptionText = '';
+                activeCaptionColor = '';
+                setupWorlds(1);  // reset to single world; server will send num_worlds in ready
+
+                const prompt = promptInput.value.trim();
+                const isUpload = document.querySelector('[data-tab="upload"]').classList.contains('active');
+                const image = isUpload ? (uploadedImageData || null) : imageSelect.value;
+
+                // Case 4: no image and no text → block start
+                if (!image && !prompt) {
+                    inputDisplay.textContent = 'provide an image or prompt to start';
+                    isRunning = false; startBtn.disabled = false; stopBtn.disabled = true;
+                    return;
+                }
+
+                const msg = { type: 'start' };
+                if (image) msg.image = image;
+
+                if (prompt) {
+                    msg.prompt = prompt;
+                    inputDisplay.textContent = 'generating world with Gemini...';
+                    setStatus('Generating image...', 'waiting');
+                } else {
+                    inputDisplay.textContent = 'starting...';
+                    setStatus('Starting...', 'waiting');
+                }
+
+                // Send start message immediately — video generation begins right away
+                ws.send(JSON.stringify(msg));
+
+                // Solve hCaptcha in background and send token separately for music generation
+                setMusicState('generating', 'solving captcha...');
+                getCaptchaToken().then(captchaToken => {
+                    if (captchaToken && ws?.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: 'captcha_token', token: captchaToken }));
+                        setMusicState('generating', 'captcha solved, composing music...');
+                    } else if (!captchaToken) {
+                        setMusicState('error', 'captcha failed — no music this session');
+                    }
+                }).catch(e => {
+                    console.warn('hCaptcha failed:', e);
+                    setMusicState('error', 'captcha unavailable — no music this session');
+                });
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            if (ws?.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'stop' }));
+                setStatus('Stopping...', 'waiting');
+                bgMusic.pause();
+            }
+        });
+
+        musicPlayBtn.addEventListener('click', () => {
+            if (pendingMusicUrls && pendingMusicUrls.length > 0) {
+                // Always re-set src and load fresh — after an autoplay rejection
+                // some browsers abort the pending load, leaving the element in a
+                // broken state where play() fails even with a user gesture.
+                bgMusic.src = pendingMusicUrls[0];
+                bgMusic.volume = 0.4;
+                bgMusic.load();
+                bgMusic.play().then(() => {
+                    musicPendingPlay = false;
+                    setMusicState('playing', 'playing');
+                }).catch((e) => {
+                    console.warn('Music play failed:', e);
+                    setMusicState('error', 'playback failed');
+                });
+            }
+        });
+
+        // ── Timelapse export ──
+        exportBtn.addEventListener('click', () => {
+            const hasRoomFrames = Object.keys(modalRecordedFrames).length > 0 &&
+                Object.values(modalRecordedFrames).some(f => f.length > 0);
+            if (hasRoomFrames) {
+                exportRoomGrid();
+            } else {
+                exportTimelapse();
+            }
+        });
+
+        const KEY_LABELS = {
+            w: 'W fwd', s: 'S back', a: 'A left', d: 'D right', q: '-',
+            i: 'I up', k: 'K down', j: 'J left', l: 'L right', u: '-',
+        };
+
+        async function exportTimelapse() {
+            if (recordedFrames.length < 2) return;
+            exportBtn.disabled = true;
+            exportLabel.textContent = 'timelapse: encoding...';
+            exportProgress.style.width = '0%';
+
+            // Determine per-world resolution from the first frame's canvas
+            const frameW = worldCanvases[0].canvas.width;
+            const frameH = worldCanvases[0].canvas.height;
+
+            // Layout: 1 world = 1x1, 2 worlds = 2x1, 4 worlds = 2x2
+            const cols = numWorlds >= 2 ? 2 : 1;
+            const rows = numWorlds >= 4 ? 2 : 1;
+            const gap = numWorlds > 1 ? 2 : 0;
+            const exportW = cols * frameW + (cols - 1) * gap;
+            const exportH = rows * frameH + (rows - 1) * gap;
+
+            const fps = 8;
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = exportW;
+            exportCanvas.height = exportH;
+            const exportCtx = exportCanvas.getContext('2d');
+
+            const stream = exportCanvas.captureStream(0);
+            const recorder = new MediaRecorder(stream, {
+                mimeType: 'video/webm;codecs=vp9',
+                videoBitsPerSecond: numWorlds > 1 ? 8_000_000 : 4_000_000,
+            });
+
+            const chunks = [];
+            recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+            const done = new Promise((resolve) => { recorder.onstop = resolve; });
+            recorder.start();
+
+            // Separate frames by world, then zip by index so all worlds play simultaneously
+            const worldFrames = {};
+            for (const frame of recordedFrames) {
+                if (!worldFrames[frame.worldId]) worldFrames[frame.worldId] = [];
+                worldFrames[frame.worldId].push(frame);
+            }
+            const maxLen = Math.max(...Object.values(worldFrames).map(f => f.length));
+            const ticks = [];
+            for (let ti = 0; ti < maxLen; ti++) {
+                const tick = new Map();
+                for (let wId = 0; wId < numWorlds; wId++) {
+                    if (worldFrames[wId] && worldFrames[wId][ti]) {
+                        tick.set(wId, worldFrames[wId][ti]);
+                    }
+                }
+                ticks.push(tick);
+            }
+
+            const total = ticks.length;
+            for (let i = 0; i < total; i++) {
+                const tick = ticks[i];
+                // Black background for gap between worlds
+                if (numWorlds > 1) {
+                    exportCtx.fillStyle = '#000';
+                    exportCtx.fillRect(0, 0, exportW, exportH);
+                }
+
+                // Draw each world into its grid slot
+                for (let wId = 0; wId < numWorlds; wId++) {
+                    const frame = tick.get(wId);
+                    if (!frame) continue;
+
+                    const col = wId % cols;
+                    const row = Math.floor(wId / cols);
+                    const ox = col * (frameW + gap);
+                    const oy = row * (frameH + gap);
+
+                    const img = new Image();
+                    await new Promise((resolve) => {
+                        img.onload = resolve;
+                        img.src = 'data:image/jpeg;base64,' + frame.b64;
+                    });
+                    exportCtx.drawImage(img, ox, oy, frameW, frameH);
+
+                    // ── Action badge (bottom-left of this world's slot) ──
+                    const kb = frame.keyboard || 'q';
+                    const ms = frame.mouse || 'u';
+                    if (kb !== 'q' || ms !== 'u') {
+                        const kbLabel = KEY_LABELS[kb] || kb.toUpperCase();
+                        const msLabel = KEY_LABELS[ms] || ms.toUpperCase();
+                        let badgeText;
+                        if (kbLabel !== '-' && msLabel !== '-') badgeText = `${kbLabel} + ${msLabel}`;
+                        else if (kbLabel !== '-') badgeText = kbLabel;
+                        else badgeText = msLabel;
+
+                        const fontSize = numWorlds > 1 ? 11 : 14;
+                        exportCtx.font = `${fontSize}px "Courier New", monospace`;
+                        const textWidth = exportCtx.measureText(badgeText).width;
+                        const padX = 6, padY = 3, radius = 3;
+                        const bx = ox + 8, by = oy + frameH - 8 - (fontSize + padY * 2);
+                        const bw = textWidth + padX * 2, bh = fontSize + padY * 2;
+
+                        exportCtx.fillStyle = 'rgba(0,0,0,0.6)';
+                        exportCtx.beginPath();
+                        exportCtx.roundRect(bx, by, bw, bh, radius);
+                        exportCtx.fill();
+
+                        exportCtx.fillStyle = '#ffffff';
+                        exportCtx.textBaseline = 'middle';
+                        exportCtx.textAlign = 'left';
+                        exportCtx.fillText(badgeText, bx + padX, by + bh / 2);
+                    }
+
+                    // ── Caption text (bottom-center of this world's slot) ──
+                    if (frame.caption) {
+                        const fontSize = numWorlds > 1 ? 11 : 14;
+                        exportCtx.font = `${fontSize}px "Courier New", monospace`;
+                        exportCtx.textAlign = 'center';
+                        exportCtx.textBaseline = 'alphabetic';
+                        const cx = ox + frameW / 2;
+                        const cy = oy + frameH - 20;
+
+                        exportCtx.strokeStyle = '#000000';
+                        exportCtx.lineWidth = 3;
+                        exportCtx.lineJoin = 'round';
+                        exportCtx.strokeText(frame.caption, cx, cy);
+
+                        exportCtx.fillStyle = frame.captionColor || '#FFFFFF';
+                        exportCtx.fillText(frame.caption, cx, cy);
+                    }
+
+                    // ── World label (top-left) ──
+                    if (numWorlds > 1) {
+                        exportCtx.font = '10px "Courier New", monospace';
+                        exportCtx.textAlign = 'left';
+                        exportCtx.textBaseline = 'top';
+                        exportCtx.fillStyle = 'rgba(255,255,255,0.4)';
+                        exportCtx.fillText(`World ${wId + 1}`, ox + 6, oy + 5);
+                    }
+                }
+
+                stream.getVideoTracks()[0].requestFrame();
+                await new Promise((r) => setTimeout(r, 1000 / fps));
+                const pct = Math.round(((i + 1) / total) * 100);
+                exportProgress.style.width = pct + '%';
+                exportLabel.textContent = `timelapse: encoding ${pct}%`;
+            }
+
+            recorder.stop();
+            await done;
+
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ephemeral-timelapse-${Date.now()}.webm`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            exportLabel.textContent = `timelapse: exported (${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
+            exportProgress.style.width = '100%';
+            exportBtn.disabled = false;
+        }
+
+        async function exportRoomGrid() {
+            const playerIds = Object.keys(modalRecordedFrames).filter(
+                pid => modalRecordedFrames[pid].length > 0
+            );
+            if (playerIds.length === 0) return;
+
+            exportBtn.disabled = true;
+            exportLabel.textContent = 'room export: encoding...';
+            exportProgress.style.width = '0%';
+
+            // Grid layout based on player count
+            const count = playerIds.length;
+            const cols = count <= 1 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : 4;
+            const rows = Math.ceil(count / cols);
+
+            const cellW = 640;
+            const cellH = 360;
+            const gap = 2;
+            const nameBarH = 24;
+            const exportW = cols * cellW + (cols - 1) * gap;
+            const exportH = rows * (cellH + nameBarH) + (rows - 1) * gap;
+
+            const fps = 8;
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = exportW;
+            exportCanvas.height = exportH;
+            const exportCtx = exportCanvas.getContext('2d');
+
+            const stream = exportCanvas.captureStream(0);
+            const recorder = new MediaRecorder(stream, {
+                mimeType: 'video/webm;codecs=vp9',
+                videoBitsPerSecond: Math.min(count * 4_000_000, 20_000_000),
+            });
+
+            const chunks = [];
+            recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+            const done = new Promise((resolve) => { recorder.onstop = resolve; });
+            recorder.start();
+
+            // Find the max frame count across all players
+            const maxLen = Math.max(...playerIds.map(pid => modalRecordedFrames[pid].length));
+            const total = maxLen;
+
+            for (let fi = 0; fi < total; fi++) {
+                // Black background
+                exportCtx.fillStyle = '#0a0a0a';
+                exportCtx.fillRect(0, 0, exportW, exportH);
+
+                for (let pi = 0; pi < playerIds.length; pi++) {
+                    const pid = playerIds[pi];
+                    const frames = modalRecordedFrames[pid];
+                    // Use last available frame if this player has fewer frames
+                    const frame = frames[Math.min(fi, frames.length - 1)];
+
+                    const col = pi % cols;
+                    const row = Math.floor(pi / cols);
+                    const ox = col * (cellW + gap);
+                    const oy = row * (cellH + nameBarH + gap);
+
+                    // Draw frame
+                    const img = new Image();
+                    await new Promise((resolve) => {
+                        img.onload = resolve;
+                        img.onerror = resolve;
+                        img.src = 'data:image/jpeg;base64,' + frame.b64;
+                    });
+                    exportCtx.drawImage(img, ox, oy, cellW, cellH);
+
+                    // Name bar
+                    exportCtx.fillStyle = 'rgba(0,0,0,0.7)';
+                    exportCtx.fillRect(ox, oy + cellH, cellW, nameBarH);
+                    exportCtx.font = '13px "Courier New", monospace';
+                    exportCtx.fillStyle = '#00d4aa';
+                    exportCtx.textAlign = 'left';
+                    exportCtx.textBaseline = 'middle';
+                    exportCtx.fillText(frame.name || `Player ${pi + 1}`, ox + 8, oy + cellH + nameBarH / 2);
+
+                    // Caption overlay
+                    if (frame.caption) {
+                        exportCtx.font = '12px "Courier New", monospace';
+                        exportCtx.textAlign = 'center';
+                        exportCtx.textBaseline = 'alphabetic';
+                        const cx = ox + cellW / 2;
+                        const cy = oy + cellH - 16;
+
+                        exportCtx.strokeStyle = '#000000';
+                        exportCtx.lineWidth = 3;
+                        exportCtx.lineJoin = 'round';
+                        exportCtx.strokeText(frame.caption, cx, cy);
+
+                        exportCtx.fillStyle = frame.captionColor || '#FFFFFF';
+                        exportCtx.fillText(frame.caption, cx, cy);
+                    }
+                }
+
+                stream.getVideoTracks()[0].requestFrame();
+                await new Promise((r) => setTimeout(r, 1000 / fps));
+                const pct = Math.round(((fi + 1) / total) * 100);
+                exportProgress.style.width = pct + '%';
+                exportLabel.textContent = `room export: encoding ${pct}%`;
+            }
+
+            recorder.stop();
+            await done;
+
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ephemeral-room-${Date.now()}.webm`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            exportLabel.textContent = `room export: done (${(blob.size / 1024 / 1024).toFixed(1)} MB, ${playerIds.length} players)`;
+            exportProgress.style.width = '100%';
+            exportBtn.disabled = false;
+        }
+
+        // Resize all world canvases to fill their grid cells
+        function resizeCanvases() {
+            worldCanvases.forEach(wc => {
+                const cell = wc.canvas.parentElement;
+                if (!cell) return;
+                const cellWidth = cell.clientWidth;
+                const cellHeight = cell.clientHeight;
+                const aspectRatio = wc.canvas.width / wc.canvas.height;
+
+                let width, height;
+                if (cellWidth / cellHeight > aspectRatio) {
+                    height = cellHeight;
+                    width = height * aspectRatio;
+                } else {
+                    width = cellWidth;
+                    height = width / aspectRatio;
+                }
+                wc.canvas.style.width = width + 'px';
+                wc.canvas.style.height = height + 'px';
+            });
+        }
+
+        // Backward compat alias
+        function resizeCanvas() { resizeCanvases(); }
+
+        window.addEventListener('resize', () => { resizeCanvases(); resizeModalCanvases(); });
+        resizeCanvases();
+
+        // ── 5A: Voronoi World Loading ──
+        let mosaicRafId = null;
+        let mosaicCanvas = null;
+        let mosaicCtx = null;
+        let mosaicStartTime = 0;
+        let mosaicSeedImage = null;
+        let voronoiSites = [];   // {x, y, tx, ty, vx, vy, phase, brightness, hue}
+        let voronoiPixels = null; // Uint16Array mapping each pixel to nearest site
+        let voronoiDirty = true;
+
+        const VORONOI_N = 200;  // number of cells
+
+        function startMosaicLoading(seedImageB64) {
+            stopMosaicLoading();
+            const container = document.querySelector('.video-container');
+            const el = document.createElement('div');
+            el.className = 'mosaic-loading';
+            el.id = 'mosaicLoading';
+
+            const c = document.createElement('canvas');
+            c.width = 640;
+            c.height = 352;
+            el.appendChild(c);
+
+            const status = document.createElement('div');
+            status.className = 'mosaic-status';
+            status.textContent = seedImageB64 ? 'Encoding world...' : 'Generating world...';
+            el.appendChild(status);
+
+            container.appendChild(el);
+            mosaicCanvas = c;
+            mosaicCtx = c.getContext('2d');
+            mosaicStartTime = performance.now();
+            mosaicSeedImage = null;
+            voronoiSites = [];
+            voronoiPixels = null;
+            voronoiDirty = true;
+
+            // Generate Voronoi seed sites
+            for (let i = 0; i < VORONOI_N; i++) {
+                const x = Math.random() * c.width;
+                const y = Math.random() * c.height;
+                voronoiSites.push({
+                    x, y,
+                    tx: x, ty: y,           // target (for image mode — lerp towards)
+                    vx: (Math.random() - 0.5) * 0.15,  // drift velocity
+                    vy: (Math.random() - 0.5) * 0.15,
+                    phase: Math.random() * Math.PI * 2,
+                    brightness: 0,
+                    hue: Math.random(),      // 0..1 blend between accent and cool tones
+                    locked: false,
+                });
+            }
+
+            if (seedImageB64) {
+                const img = new Image();
+                img.onload = () => {
+                    mosaicSeedImage = img;
+                    voronoiDirty = true;
+                };
+                img.src = 'data:image/jpeg;base64,' + seedImageB64;
+            }
+
+            mosaicRafId = requestAnimationFrame(mosaicLoop);
+        }
+
+        // Build Voronoi diagram via brute-force nearest-site lookup
+        // Uses a downsampled grid (4x4 blocks) for performance
+        function buildVoronoiMap(w, h, sites) {
+            const step = 4;
+            const cols = Math.ceil(w / step);
+            const rows = Math.ceil(h / step);
+            const map = new Uint16Array(cols * rows);
+            for (let gy = 0; gy < rows; gy++) {
+                const py = gy * step + step / 2;
+                for (let gx = 0; gx < cols; gx++) {
+                    const px = gx * step + step / 2;
+                    let best = 0, bestD = Infinity;
+                    for (let i = 0; i < sites.length; i++) {
+                        const dx = px - sites[i].x, dy = py - sites[i].y;
+                        const d = dx * dx + dy * dy;
+                        if (d < bestD) { bestD = d; best = i; }
+                    }
+                    map[gy * cols + gx] = best;
+                }
+            }
+            return { map, cols, rows, step };
+        }
+
+        function mosaicLoop(now) {
+            if (!mosaicCtx) return;
+            const elapsed = (now - mosaicStartTime) / 1000;
+            const w = mosaicCanvas.width, h = mosaicCanvas.height;
+
+            // Drift sites gently
+            for (const s of voronoiSites) {
+                if (s.locked) continue;
+                s.x += s.vx;
+                s.y += s.vy;
+                // Bounce off edges
+                if (s.x < 0 || s.x > w) s.vx *= -1;
+                if (s.y < 0 || s.y > h) s.vy *= -1;
+                s.x = Math.max(0, Math.min(w, s.x));
+                s.y = Math.max(0, Math.min(h, s.y));
+                // Randomly perturb velocity
+                if (Math.random() < 0.01) {
+                    s.vx += (Math.random() - 0.5) * 0.1;
+                    s.vy += (Math.random() - 0.5) * 0.1;
+                }
+            }
+
+            // Rebuild Voronoi map periodically (every ~6 frames for smoothness)
+            if (!voronoiPixels || voronoiDirty || Math.random() < 0.16) {
+                voronoiPixels = buildVoronoiMap(w, h, voronoiSites);
+                voronoiDirty = false;
+            }
+
+            const { map, cols, rows, step } = voronoiPixels;
+            const imageData = mosaicCtx.createImageData(w, h);
+            const data = imageData.data;
+
+            if (mosaicSeedImage) {
+                // ── Image mode: sample seed image color per cell, with staggered reveal ──
+                // Draw seed image to offscreen canvas to sample pixels
+                const offscreen = document.createElement('canvas');
+                offscreen.width = w; offscreen.height = h;
+                const offCtx = offscreen.getContext('2d');
+                offCtx.drawImage(mosaicSeedImage, 0, 0, w, h);
+                const srcData = offCtx.getImageData(0, 0, w, h).data;
+
+                // Compute average color per cell
+                const cellR = new Float32Array(VORONOI_N);
+                const cellG = new Float32Array(VORONOI_N);
+                const cellB = new Float32Array(VORONOI_N);
+                const cellCount = new Uint32Array(VORONOI_N);
+
+                for (let gy = 0; gy < rows; gy++) {
+                    for (let gx = 0; gx < cols; gx++) {
+                        const si = map[gy * cols + gx];
+                        const px = gx * step + Math.floor(step / 2);
+                        const py = gy * step + Math.floor(step / 2);
+                        if (px < w && py < h) {
+                            const idx = (py * w + px) * 4;
+                            cellR[si] += srcData[idx];
+                            cellG[si] += srcData[idx + 1];
+                            cellB[si] += srcData[idx + 2];
+                            cellCount[si]++;
+                        }
+                    }
+                }
+
+                for (let i = 0; i < VORONOI_N; i++) {
+                    if (cellCount[i] > 0) {
+                        cellR[i] /= cellCount[i];
+                        cellG[i] /= cellCount[i];
+                        cellB[i] /= cellCount[i];
+                    }
+                }
+
+                // Staggered reveal: cells lock in over time
+                const revealProgress = Math.min(elapsed / 8, 1);  // 8 seconds to fully reveal
+                for (const s of voronoiSites) {
+                    if (!s.locked && Math.random() < revealProgress * 0.05) {
+                        s.locked = true;
+                    }
+                    // Brightness: locked cells are bright, others pulse very dimly
+                    if (s.locked) {
+                        s.brightness = Math.min(s.brightness + 0.03, 1.0);
+                    } else {
+                        s.brightness = 0.03 + 0.04 * Math.max(0, Math.sin(elapsed * 1.5 + s.phase));
+                    }
+                }
+
+                // Fill pixels
+                for (let gy = 0; gy < rows; gy++) {
+                    for (let gx = 0; gx < cols; gx++) {
+                        const si = map[gy * cols + gx];
+                        const b = voronoiSites[si].brightness;
+                        const r = Math.round(cellR[si] * b);
+                        const g = Math.round(cellG[si] * b);
+                        const bv = Math.round(cellB[si] * b);
+                        // Fill the step×step block
+                        for (let dy = 0; dy < step && gy * step + dy < h; dy++) {
+                            for (let dx = 0; dx < step && gx * step + dx < w; dx++) {
+                                const px = gx * step + dx;
+                                const py = gy * step + dy;
+                                const idx = (py * w + px) * 4;
+                                data[idx] = r;
+                                data[idx + 1] = g;
+                                data[idx + 2] = bv;
+                                data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+
+                // Draw cell borders (thin dark lines where neighbors differ)
+                for (let gy = 0; gy < rows; gy++) {
+                    for (let gx = 0; gx < cols; gx++) {
+                        const si = map[gy * cols + gx];
+                        const rightDiff = gx + 1 < cols && map[gy * cols + gx + 1] !== si;
+                        const belowDiff = gy + 1 < rows && map[(gy + 1) * cols + gx] !== si;
+                        if (rightDiff || belowDiff) {
+                            const px = gx * step + step - 1;
+                            const py = gy * step + step - 1;
+                            if (px < w && py < h) {
+                                const idx = (py * w + px) * 4;
+                                data[idx] = data[idx] >> 2;
+                                data[idx + 1] = data[idx + 1] >> 2;
+                                data[idx + 2] = data[idx + 2] >> 2;
+                            }
+                        }
+                    }
+                }
+            } else {
+                // ── Abstract mode: organic pulsing Voronoi cells ──
+                for (let gy = 0; gy < rows; gy++) {
+                    for (let gx = 0; gx < cols; gx++) {
+                        const si = map[gy * cols + gx];
+                        const s = voronoiSites[si];
+
+                        // Gentle pulse per cell
+                        const wave = Math.sin(elapsed * 0.5 + s.phase);
+                        const wave2 = Math.sin(elapsed * 0.2 + s.phase * 2.3);
+                        let brightness = 0.04 + 0.05 * Math.max(0, wave) + 0.03 * Math.max(0, wave2);
+
+                        // Color: blend between accent teal and cool blue based on cell hue
+                        const cr = Math.round((35 + 90 * s.hue) * brightness);
+                        const cg = Math.round((80 + 100 * (1 - s.hue * 0.3)) * brightness);
+                        const cb = Math.round((100 + 60 * (1 - s.hue)) * brightness);
+
+                        for (let dy = 0; dy < step && gy * step + dy < h; dy++) {
+                            for (let dx = 0; dx < step && gx * step + dx < w; dx++) {
+                                const px = gx * step + dx;
+                                const py = gy * step + dy;
+                                const idx = (py * w + px) * 4;
+                                data[idx] = cr;
+                                data[idx + 1] = cg;
+                                data[idx + 2] = cb;
+                                data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                }
+
+                // Cell borders
+                for (let gy = 0; gy < rows; gy++) {
+                    for (let gx = 0; gx < cols; gx++) {
+                        const si = map[gy * cols + gx];
+                        const rightDiff = gx + 1 < cols && map[gy * cols + gx + 1] !== si;
+                        const belowDiff = gy + 1 < rows && map[(gy + 1) * cols + gx] !== si;
+                        if (rightDiff || belowDiff) {
+                            // Draw a faint edge
+                            for (let d = 0; d < step; d++) {
+                                if (rightDiff) {
+                                    const px = (gx + 1) * step;
+                                    const py = gy * step + d;
+                                    if (px < w && py < h) {
+                                        const idx = (py * w + px) * 4;
+                                        data[idx] = Math.min(255, data[idx] + 6);
+                                        data[idx + 1] = Math.min(255, data[idx + 1] + 8);
+                                        data[idx + 2] = Math.min(255, data[idx + 2] + 5);
+                                    }
+                                }
+                                if (belowDiff) {
+                                    const px = gx * step + d;
+                                    const py = (gy + 1) * step;
+                                    if (px < w && py < h) {
+                                        const idx = (py * w + px) * 4;
+                                        data[idx] = Math.min(255, data[idx] + 6);
+                                        data[idx + 1] = Math.min(255, data[idx + 1] + 8);
+                                        data[idx + 2] = Math.min(255, data[idx + 2] + 5);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            mosaicCtx.putImageData(imageData, 0, 0);
+            mosaicRafId = requestAnimationFrame(mosaicLoop);
+        }
+
+        function stopMosaicLoading() {
+            if (mosaicRafId) cancelAnimationFrame(mosaicRafId);
+            mosaicRafId = null;
+            mosaicCanvas = null;
+            mosaicCtx = null;
+            mosaicSeedImage = null;
+            voronoiSites = [];
+            voronoiPixels = null;
+            const el = document.getElementById('mosaicLoading');
+            if (el) el.remove();
+        }
+
+        // ── 5H: Action Sent Pulse ──
+        function triggerActionPulse() {
+            const container = document.querySelector('.video-container');
+            container.classList.add('action-pulse');
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                container.style.transition = 'box-shadow 0.4s ease-out';
+                container.classList.remove('action-pulse');
+                setTimeout(() => { container.style.transition = ''; }, 400);
+            }));
+        }
+
+        // ── Fullscreen ──
+        function toggleFullscreen() {
+            const container = document.querySelector('.video-container');
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else {
+                container.requestFullscreen();
+            }
+        }
+
+        fullscreenBtn.addEventListener('click', toggleFullscreen);
+        document.getElementById('fsExitBtn').addEventListener('click', () => document.exitFullscreen());
+        document.getElementById('fsExitBtn2').addEventListener('click', () => document.exitFullscreen());
+        const stopFromFullscreen = () => {
+            if (ws?.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'stop' }));
+                setStatus('Stopping...', 'waiting');
+                bgMusic.pause();
+            }
+        };
+        document.getElementById('fsStopBtn').addEventListener('click', stopFromFullscreen);
+        document.getElementById('fsStopBtn2').addEventListener('click', stopFromFullscreen);
+
+        document.addEventListener('fullscreenchange', () => {
+            fullscreenBtn.textContent = document.fullscreenElement ? '\u2715' : '\u26F6';
+            resizeCanvases();
+            resizeModalCanvases();
+        });
+
+        loadImages();
+        connect();
+        resetInputState();
+    </script>
+</body>
+</html>
